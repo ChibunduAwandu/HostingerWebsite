@@ -46,8 +46,9 @@ jobs:
     runs-on: ubuntu-24.04
     # The runner has no GPU and draws the scene in software, at about two frames a second, so
     # the suite that takes eleven minutes on a laptop needs over two hours here in one go. It
-    # runs in parts, side by side; the longest takes about forty minutes. The suite has its own
-    # timeouts, so this limit only guards against a runner that stops responding.
+    # runs in parts, side by side; the longest has taken 24 to 45 minutes, depending on the
+    # machine it lands on. The suite has its own timeouts, so this limit only guards against a
+    # runner that stops responding.
     timeout-minutes: 90
     strategy:
       # Every part runs even when another fails, so one run reports on all of them. Any

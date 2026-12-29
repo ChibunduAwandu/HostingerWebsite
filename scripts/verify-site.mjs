@@ -608,9 +608,22 @@ function layoutProblems(page, index, c, unfolded = false) {
         const hidden = box.scrollHeight - box.clientHeight;
         if (hidden <= 1) continue;
         scrolling.add(box);
-        if (!unfolded)
-          found.push(`has to scroll: ${name(box)} hides ${hidden} px`);
         const edge = box.getBoundingClientRect();
+        if (!unfolded) {
+          // Said with its numbers, read in the same instant: what the box holds, its limit,
+          // how far the chapter has faded in, and the part that reaches lowest.
+          const floor = edge.top + box.clientTop + box.clientHeight;
+          let lowest = null;
+          for (const el of box.querySelectorAll("*")) {
+            const bottom = el.getBoundingClientRect().bottom;
+            if (shown(el) && (!lowest || bottom > lowest.bottom))
+              lowest = { el, bottom };
+          }
+          const gap = lowest && Math.round((lowest.bottom - floor) * 10) / 10;
+          found.push(
+            `has to scroll: ${name(box)} hides ${hidden} px (${box.scrollHeight} px in a box of ${box.clientHeight}, limit ${getComputedStyle(box).maxHeight}, in a ${width}x${height} window with the chapter shown ${chapter.dataset.show}${lowest ? `; ${name(lowest.el)} ends ${Math.abs(gap)} px ${gap < 0 ? "above" : "below"} the box's floor` : ""})`,
+          );
+        }
         if (edge.top < -1 || edge.bottom > height + 1)
           found.push(
             `off screen: the scrolling ${name(box)} [${Math.round(edge.top)}, ${Math.round(edge.bottom)}]`,
@@ -720,8 +733,11 @@ function layoutProblems(page, index, c, unfolded = false) {
   );
 }
 
-/** Open what the chapter folds away, judge the layout again, and fold it back. */
-async function unfoldedProblems(page, index, c) {
+/**
+ * Open what the chapter folds away, judge the layout again, and fold it back. `keep` is
+ * called with what was found while the copy is still unfolded, to record the screen then.
+ */
+async function unfoldedProblems(page, index, c, keep) {
   const found = [];
   const more = page.locator(`[data-chapter="${index}"] .more:visible`);
   for (let i = 0; i < (await more.count()); i++) {
@@ -729,10 +745,13 @@ async function unfoldedProblems(page, index, c) {
     const label = (await button.textContent()).trim();
     await (c.touch ? button.tap() : button.click());
     await page.waitForTimeout(ms(200));
+    const unfolded = [];
     if ((await button.getAttribute("aria-expanded")) !== "true")
-      found.push(`"${label}" did not unfold`);
+      unfolded.push(`"${label}" did not unfold`);
     for (const problem of await layoutProblems(page, index, c, true))
-      found.push(`with "${label}" unfolded, ${problem}`);
+      unfolded.push(`with "${label}" unfolded, ${problem}`);
+    if (unfolded.length) await keep?.(unfolded, true);
+    found.push(...unfolded);
     await (c.touch ? button.tap() : button.click());
     await page.waitForTimeout(ms(150));
     if ((await button.getAttribute("aria-expanded")) !== "false")
@@ -1357,6 +1376,8 @@ async function runCase(browser, c, vigil) {
     forcedColors: c.forced ? "active" : "none",
     javaScriptEnabled: c.js !== false,
   });
+  // A tap or a click waits for the page to draw, so its limit stretches like the others.
+  context.setDefaultTimeout(ms(30000));
   if (c.webgl === false)
     await context.addInitScript(() => {
       const real = HTMLCanvasElement.prototype.getContext;
@@ -1548,6 +1569,60 @@ async function runCase(browser, c, vigil) {
   }
 }
 
+/**
+ * The numbers behind a layout finding, for reading afterwards: the window, how far the
+ * chapter has faded in, and each box of its words (where it is, what it holds, its limit).
+ */
+function boxes(page, index) {
+  return page.evaluate((index) => {
+    const chapter = document.querySelector(`[data-chapter="${index}"]`);
+    // What the viewport units come to here: a sheet's height limit is written in them.
+    const ruler = document.createElement("div");
+    ruler.style.cssText =
+      "position:fixed;top:0;left:0;width:1px;visibility:hidden";
+    document.body.append(ruler);
+    const units = {};
+    for (const unit of ["vh", "svh", "dvh"]) {
+      ruler.style.height = `100${unit}`;
+      units[unit] = ruler.getBoundingClientRect().height;
+    }
+    ruler.remove();
+    const tenth = (value) => Math.round(value * 10) / 10;
+    return {
+      window: [window.innerWidth, window.innerHeight],
+      units,
+      chapter: {
+        show: chapter.dataset.show,
+        live: chapter.hasAttribute("data-live"),
+        // How far through the chapter the page is scrolled (0 at its top, 1 at its end).
+        scrolled:
+          Math.round(
+            (-chapter.getBoundingClientRect().top / chapter.offsetHeight) *
+              1000,
+          ) / 1000,
+      },
+      boxes: [
+        ...chapter.querySelectorAll(
+          ".chapter__stick, .chapter__sheet, .chapter__sheet > *, .panel > *",
+        ),
+      ].map((el) => {
+        const box = el.getBoundingClientRect();
+        const style = getComputedStyle(el);
+        return {
+          el: `${el.tagName.toLowerCase()}.${el.classList[0] ?? ""}`,
+          ...(el.dataset.open ? { open: el.dataset.open } : {}),
+          at: [box.left, box.top, box.width, box.height].map(tenth),
+          holds: [el.clientHeight, el.scrollHeight],
+          ...(style.display === "block" ? {} : { display: style.display }),
+          ...(style.maxHeight === "none" ? {} : { limit: style.maxHeight }),
+          ...(style.opacity === "1" ? {} : { opacity: style.opacity }),
+          ...(style.transform === "none" ? {} : { moved: style.transform }),
+        };
+      }),
+    };
+  }, index);
+}
+
 /** One page, resized through common windows: every chapter must fit each of them. */
 async function runSizes(page, c, soft) {
   await page.goto(base, { waitUntil: "load" });
@@ -1558,19 +1633,42 @@ async function runSizes(page, c, soft) {
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(ms(350));
     for (let index = 0; index < CHAPTERS.length; index++) {
-      await goToChapter(page, index, 250);
-      const found = [
-        ...(await layoutProblems(page, index, c)),
-        ...(await unfoldedProblems(page, index, c)),
-      ];
-      if (!found.length) continue;
       const label = `${width}x${height} ${CHAPTERS[index].id}`;
-      soft.push(...found.map((problem) => `${label}: ${problem}`));
-      await page.screenshot({
-        path: `${out}/${c.name}-${width}x${height}-${CHAPTERS[index].id}.jpg`,
-        type: "jpeg",
-        quality: 80,
-      });
+      const file = `${out}/${c.name}-${width}x${height}-${CHAPTERS[index].id}`;
+      // A finding is recorded the moment it is made, numbers first: the next step (unfolding
+      // the copy, or folding it back) changes what is on the screen. `again` is what the
+      // same check finds once the picture has been taken, a frame or more later.
+      let kept = false;
+      const keep = async (found, unfolded = false) => {
+        if (kept) return;
+        kept = true;
+        const record = { found, ...(await boxes(page, index)) };
+        await page.screenshot({
+          path: `${file}.jpg`,
+          type: "jpeg",
+          quality: 80,
+        });
+        record.again = await layoutProblems(page, index, c, unfolded);
+        await fs.writeFile(
+          `${file}.boxes.json`,
+          JSON.stringify(record, null, 2),
+        );
+      };
+      try {
+        await goToChapter(page, index, 250);
+        const arriving = await layoutProblems(page, index, c);
+        if (arriving.length) await keep(arriving);
+        const unfolding = await unfoldedProblems(page, index, c, keep);
+        soft.push(
+          ...[...arriving, ...unfolding].map(
+            (problem) => `${label}: ${problem}`,
+          ),
+        );
+      } catch (error) {
+        // The error names a selector at most: say which size and chapter it was.
+        error.message = `${label}: ${error.message}`;
+        throw error;
+      }
     }
   }
   return c.sizes.length;
