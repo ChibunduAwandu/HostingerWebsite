@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import { spawn } from "node:child_process";
 import AxeBuilder from "@axe-core/playwright";
-import { launchVerificationBrowser } from "./verification-browser.mjs";
+import {
+  launchVerificationBrowser,
+  reapplyForcedColors,
+  textBelowFloor,
+} from "./verification-browser.mjs";
 
 const base = process.env.BASE_URL || "http://127.0.0.1:4279/";
 const out = "test-artifacts/apple";
@@ -30,7 +34,12 @@ const server = process.env.BASE_URL
 const results = [];
 let closeBrowser;
 
-async function audit(page, name) {
+// Claims my earlier resume made and the current one does not.
+const outdated =
+  /Core Engineering|MongoDB|WebFlux|~100|round-trip|zero downtime|five production|streaming API|Java 25|Spring Boot 4|OAuth2|\bSLO\b|organization-wide|Unagi/i;
+
+async function audit(page, name, forced) {
+  await reapplyForcedColors(page, forced);
   const report = await new AxeBuilder({ page })
     .include("#engineer")
     .withTags([
@@ -114,6 +123,7 @@ async function audit(page, name) {
     return issues;
   });
   assert.deepEqual(layout, [], `${name} layout`);
+  assert.deepEqual(await textBelowFloor(page), [], `${name} small text`);
   results.push({
     name,
     violations: 0,
@@ -191,131 +201,149 @@ try {
       });
     const section = page.locator("#engineer"),
       tabs = section.getByRole("tablist");
+    const check = (state) =>
+      audit(page, `${config.name}-${state}`, config.forced);
+    // A screenshot taller than the viewport would show forced colours switched off.
+    const capture = (target, file) =>
+      config.forced
+        ? target
+            .scrollIntoViewIfNeeded()
+            .then(() => page.screenshot({ path: `${out}/${file}` }))
+        : target.screenshot({ path: `${out}/${file}` });
+    const follows = (first, second) =>
+      page.evaluate(
+        ([a, b]) =>
+          Boolean(
+            document
+              .querySelector(a)
+              .compareDocumentPosition(document.querySelector(b)) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+          ),
+        [first, second],
+      );
     assert.equal(await page.locator("#work-apple").count(), 1);
+    assert(await follows("#engineer", "#vigil"), "Apple must come first");
     assert(
-      await section.evaluate((el) =>
-        Boolean(
-          el.compareDocumentPosition(document.querySelector("#laboratory")) &
-          Node.DOCUMENT_POSITION_FOLLOWING,
-        ),
-      ),
-      "Apple must precede the personal lab",
+      await follows("#vigil", "#laboratory"),
+      "Vigil must precede the personal lab",
     );
     assert.deepEqual(
       await section.locator(".apple-outcomes dd").allTextContents(),
-      ["5", "~100", "3"],
+      ["3", "4", "5"],
+    );
+    assert.match(
+      await section.locator(".apple-role").innerText(),
+      /Backend Engineering/,
     );
     assert.match(
       await section.locator(".apple-source-note").innerText(),
       /not Apple documentation/,
     );
-    await audit(page, `${config.name}-api-ready`);
-    await section.screenshot({ path: `${out}/${config.name}-apple.png` });
-    const study = section.getByTestId("apple-request-study");
+    assert.equal(
+      await section
+        .getByRole("link", { name: /Read my resume/ })
+        .getAttribute("href"),
+      "/Chibundu_Awandu_Resume.pdf",
+    );
+    await check("agents-ready");
+    await capture(section, `${config.name}-apple.png`);
+    const study = section.getByTestId("apple-agent-study");
+    const status = study.getByRole("status");
     const advance = study.getByRole("button", { name: "Advance request" });
+    const activePort = study.locator(".apple-ports .is-active");
+    assert.equal(await study.getAttribute("data-entry"), "mcp");
     await advance.click();
-    assert.match(await study.getByRole("status").innerText(), /accepted/);
+    assert.match(await status.innerText(), /AI agent calls a tool/);
+    assert.equal(await activePort.innerText(), "MCP");
     await advance.click();
-    assert.match(await study.getByRole("status").innerText(), /partial result/);
-    assert.equal(await study.locator(".apple-events .is-received").count(), 1);
+    assert.match(await status.innerText(), /shared case workflow/);
     await advance.hover();
-    await audit(page, `${config.name}-sse-partial`);
+    await check("agents-workflow");
     await advance.click();
     assert(await advance.isDisabled());
-    assert.equal(await study.locator(".apple-events .is-received").count(), 3);
+    assert.match(await status.innerText(), /tool result/);
     await study.getByRole("button", { name: "Reset request" }).click();
     assert.equal(await study.getAttribute("data-step"), "0");
     await study
-      .getByRole("button", { name: "Synchronous", exact: true })
+      .getByRole("button", { name: "REST request", exact: true })
       .click();
+    assert.equal(await study.getAttribute("data-entry"), "rest");
+    await advance.click();
+    assert.match(await status.innerText(), /sends a REST request/);
+    assert.equal(await activePort.innerText(), "REST");
     await advance.click();
     await advance.click();
-    assert.match(
-      await study.getByRole("status").innerText(),
-      /waiting for the complete/,
-    );
-    assert.equal(await study.locator(".apple-events .is-received").count(), 0);
-    await audit(page, `${config.name}-synchronous`);
-    await advance.click();
-    assert.equal(await study.locator(".apple-events .is-received").count(), 3);
-    await study.getByRole("button", { name: "Streaming / SSE" }).click();
+    assert.match(await status.innerText(), /JSON response/);
+    await check("agents-rest");
+    await study.getByRole("button", { name: "Agent tool call / MCP" }).click();
     assert.equal(
       await study.getAttribute("data-step"),
       "0",
-      "Changing mode resets the trace",
+      "Changing the entry point resets the trace",
     );
-    await tabs.getByRole("tab", { name: "AI platform", exact: true }).focus();
+    await tabs.getByRole("tab", { name: "Agent tooling", exact: true }).focus();
     await page.keyboard.press("ArrowRight");
     assert.equal(
       await page.locator(":focus").getAttribute("id"),
-      "apple-tab-processing",
+      "apple-tab-platform",
     );
-    const claims = section.getByTestId("apple-processing-study");
-    for (const owner of [0, 1, 2]) {
-      await claims
-        .getByRole("button", {
-          name: `Worker ${owner + 1} Try claim`,
-          exact: true,
-        })
-        .click();
-      assert.equal(await claims.getAttribute("data-owner"), String(owner));
-      await claims
-        .getByRole("button", {
-          name: `Worker ${((owner + 1) % 3) + 1} Try claim`,
-          exact: true,
-        })
-        .click();
-      assert.equal(
-        await claims.getAttribute("data-owner"),
-        String(owner),
-        "Second claimant cannot take ownership",
-      );
-      assert.match(
-        await claims.getByRole("status").innerText(),
-        /cannot claim this record/,
-      );
-      if (owner === 0) {
-        await audit(page, `${config.name}-exclusive-claim`);
-        await claims.screenshot({
-          path: `${out}/${config.name}-processing.png`,
-        });
-      }
-      await claims.getByRole("button", { name: "Reset record" }).click();
-      assert.equal(await claims.getAttribute("data-owner"), "none");
-    }
+    const platform = section.getByTestId("apple-platform-study");
+    const unified = platform.locator(".apple-release-path.is-active");
+    assert.equal(await platform.getAttribute("data-view"), "after");
+    assert.equal(await unified.count(), 3);
+    await platform.getByRole("button", { name: "Before", exact: true }).click();
+    assert.equal(await platform.getAttribute("data-view"), "before");
+    assert.equal(await unified.count(), 0);
+    assert.match(await platform.getByRole("status").innerText(), /duplicated/);
+    await check("platform-before");
+    await capture(platform, `${config.name}-platform.png`);
+    await platform.getByRole("button", { name: "After", exact: true }).click();
+    assert.match(
+      await platform.getByRole("status").innerText(),
+      /serves all three applications/,
+    );
     await tabs
-      .getByRole("tab", { name: "Distributed processing", exact: true })
+      .getByRole("tab", { name: "Shared platform", exact: true })
       .press("End");
     assert.equal(
       await page.locator(":focus").getAttribute("id"),
       "apple-tab-delivery",
     );
     const delivery = section.getByTestId("apple-delivery-study");
-    assert.equal(await delivery.getAttribute("data-profile"), "legacy");
-    await delivery
-      .getByRole("button", { name: "New profile", exact: true })
-      .click();
-    assert.equal(await delivery.getAttribute("data-profile"), "new");
+    const migrate = delivery.getByRole("button", {
+      name: "Migrate next service",
+    });
+    assert.equal(await delivery.getAttribute("data-migrated"), "0");
+    for (const migrated of [1, 2, 3, 4]) {
+      await migrate.click();
+      assert.equal(
+        await delivery.getAttribute("data-migrated"),
+        String(migrated),
+      );
+      assert.equal(
+        await delivery.locator(".apple-release-path.is-active").count(),
+        migrated,
+      );
+    }
+    assert(await migrate.isDisabled());
     assert.match(
-      await delivery.locator(".apple-release-path.is-active").innerText(),
-      /New pipeline/,
+      await delivery.getByRole("status").innerText(),
+      /All 4 services/,
     );
     assert.deepEqual(
       await delivery.locator(".apple-migration-proof dd").allTextContents(),
-      ["4", "5", "0"],
+      ["4", "5"],
     );
-    await audit(page, `${config.name}-new-profile`);
-    await delivery.screenshot({ path: `${out}/${config.name}-delivery.png` });
-    await delivery
-      .getByRole("button", { name: "Legacy profile", exact: true })
-      .click();
-    assert.equal(await delivery.getAttribute("data-profile"), "legacy");
+    await check("delivery-complete");
+    await capture(delivery, `${config.name}-delivery.png`);
+    await delivery.getByRole("button", { name: "Reset migration" }).click();
+    assert.equal(await delivery.getAttribute("data-migrated"), "0");
     await tabs
       .getByRole("tab", { name: "Platform delivery", exact: true })
       .press("Home");
     assert.equal(
       await page.locator(":focus").getAttribute("id"),
-      "apple-tab-apis",
+      "apple-tab-agents",
     );
     await page.keyboard.press("ArrowLeft");
     assert.equal(
@@ -324,6 +352,19 @@ try {
       "Arrow keys wrap",
     );
     assert.equal(await tabs.locator('[tabindex="0"]').count(), 1);
+    // Every story has now been shown at least once; none may repeat a retired claim.
+    for (const tab of [
+      "Agent tooling",
+      "Shared platform",
+      "Platform delivery",
+    ]) {
+      await tabs.getByRole("tab", { name: tab, exact: true }).click();
+      assert.doesNotMatch(
+        await section.innerText(),
+        outdated,
+        `${tab}: a claim my current resume no longer makes`,
+      );
+    }
     assert.deepEqual(errors, [], "Browser runtime errors");
     assert.deepEqual(writes, [], "Studies must not send data to any server");
     await context.close();

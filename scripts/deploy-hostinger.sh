@@ -20,13 +20,40 @@ stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 
 # An explicit allowlist keeps old photos, PHP, and site configuration out of this release.
-for directory in assets models asset-previews licenses; do cp -R "dist/$directory" "$stage/$directory"; done
+for directory in assets models asset-previews licenses vigil; do cp -R "dist/$directory" "$stage/$directory"; done
 for file in index.html favicon.svg site.webmanifest robots.txt sitemap.xml Chibundu_Awandu_Resume.pdf social-preview.png; do cp "dist/$file" "$stage/$file"; done
 printf -v rsh '%q ' ssh "${ssh_args[@]}"
+
+# Files earlier releases published that the site no longer links to. The upload never deletes
+# anything, so each is named here and removed only once the new page is live. The backup
+# taken before the upload keeps a copy of every one.
+retired=(
+  Chibundu_Awandu_2026_Resume.pdf
+  contact.php
+  apple-logo.png
+  belveder-trading.png
+  profile-avatar.png
+  og-preview.svg
+  models/hand.glb
+  models/go2.glb
+  models/panda.glb
+  asset-previews/hand.webp
+  asset-previews/go2.webp
+  licenses/shadow_hand.txt
+  licenses/unitree_go2.txt
+)
+for file in "${retired[@]}"; do
+  if [[ -e "$stage/$file" ]]; then
+    printf 'Refusing to retire %s: this release ships it.\n' "$file" >&2
+    exit 2
+  fi
+done
+printf -v retire_list '%q ' "${retired[@]}"
 
 if [[ "${DEPLOY_DRY_RUN:-0}" == 1 ]]; then
   rsync -rtn --omit-dir-times --itemize-changes --exclude=index.html -e "$rsh" "$stage/" "$remote:$destination/"
   printf 'Dry run: index.html would be replaced atomically after asset upload.\n'
+  ssh "${ssh_args[@]}" "$remote" "cd '$destination' && for file in $retire_list; do if [ -e \"\$file\" ]; then printf 'Dry run: would remove retired file %s\\n' \"\$file\"; fi; done"
   exit 0
 fi
 
@@ -35,4 +62,5 @@ ssh "${ssh_args[@]}" "$remote" "test -d '$destination' && mkdir -p ~/site-backup
 rsync -rt --omit-dir-times --itemize-changes --exclude=index.html -e "$rsh" "$stage/" "$remote:$destination/"
 rsync -rt -e "$rsh" "$stage/index.html" "$remote:$destination/index.$release.tmp"
 ssh "${ssh_args[@]}" "$remote" "mv '$destination/index.$release.tmp' '$destination/index.html'"
+ssh "${ssh_args[@]}" "$remote" "cd '$destination' && rm -f -- $retire_list"
 printf 'Published %s. Backup: ~/site-backups/collection-%s.tar.gz\n' "$release" "$release"

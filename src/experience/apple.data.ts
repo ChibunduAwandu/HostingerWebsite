@@ -1,57 +1,64 @@
-export type AppleStory = "apis" | "processing" | "delivery";
-export type ResponseMode = "streaming" | "synchronous";
-export type ClaimState = { owner: number | null; attempt: number | null };
+export type AppleStory = "agents" | "platform" | "delivery";
+export type EntryPoint = "rest" | "mcp";
 
+/** How many backend services the identity migration in my resume covered. */
+export const MIGRATED_SERVICES = 4;
+
+// Every description, outcome, and figure below restates a line of my resume.
 export const appleStories = [
   {
-    id: "apis",
-    label: "AI platform",
-    title: "An AI service, from repository to production.",
+    id: "agents",
+    label: "Agent tooling",
+    title: "One case workflow, open to applications and AI agents.",
     description:
-      "I built a greenfield GenAI backend with Java, Spring Boot, WebFlux, and MongoDB. Its five synchronous and SSE-streaming APIs support conversational AI, autofill, and summarization in advisor tools.",
-    outcome: "Five production API endpoints",
+      "I developed Model Context Protocol (MCP) integrations that expose enterprise APIs to AI agents, including OpenAPI-based tool generation and case workflows shared between REST and MCP.",
+    outcome: "Enterprise APIs exposed to AI agents",
     detail:
-      "A shared platform for conversational AI, autofill, and summarization in advisor tools.",
-    stack: ["Java", "Spring Boot", "WebFlux", "MongoDB"],
+      "Tools are generated from OpenAPI descriptions, and REST and MCP share the same case workflows.",
+    stack: ["Java", "Spring Boot", "MCP", "OpenAPI"],
   },
   {
-    id: "processing",
-    label: "Distributed processing",
-    title: "Less database work. No duplicate processing.",
+    id: "platform",
+    label: "Shared platform",
+    title: "Three applications. One response logic.",
     description:
-      "I redesigned background processing around atomic per-record claims, locale-batched downstream calls, and a live-traffic-driven circuit breaker. Measurement guided the changes rather than assuming more concurrency was the answer.",
-    outcome:
-      "Roughly 100 sequential database round-trips collapsed into bulk operations",
+      "I designed reusable service modules, shared models, and configurable APIs, and unified the response logic for three customer-support applications.",
+    outcome: "Unified response logic for three customer-support applications",
     detail:
-      "The redesign also eliminated duplicate processing across horizontally scaled pods. The database-work reduction is not a latency benchmark.",
-    stack: ["Atomic claims", "Batch operations", "Circuit breaker"],
+      "Duplication went down while each application kept its own behavior and its own deployment.",
+    stack: ["Reusable modules", "Shared models", "Configurable APIs"],
   },
   {
     id: "delivery",
     label: "Platform delivery",
-    title: "Modernize the platform without stopping the work.",
+    title: "Four services. Five days.",
     description:
-      "I led the team's first Java 25 / Spring Boot 4 service, resolved ten build, runtime, security, and CI failures, and captured the fixes in reusable scaffolding. I also designed configuration profiles for concurrent authentication-pipeline release trains.",
-    outcome:
-      "A separate identity-endpoint migration: four services, five days, zero downtime",
+      "I led authentication and framework modernization across backend services, introducing shared deployment patterns along the way.",
+    outcome: "An identity migration across four services in five days",
     detail:
-      "Configuration-driven delivery reduced branching between legacy and new authentication pipelines. An advisor-blocking production outage was diagnosed and fixed the same day.",
-    stack: ["Java 25", "Spring Boot 4", "OAuth2", "CI tooling"],
+      "Part of the same modernization that introduced the shared deployment patterns.",
+    stack: ["Authentication", "Framework modernization", "Deployment patterns"],
   },
 ] as const;
 
-// A browser-only ownership model. The first successful claim wins until reset.
-export function claimRecord(state: ClaimState, worker: number): ClaimState {
-  return { owner: state.owner ?? worker, attempt: worker };
-}
-
-export function requestPhase(step: number, mode: ResponseMode) {
+export function agentPhase(step: number, entry: EntryPoint) {
   if (step === 0)
     return "Ready. Advance the illustrative request one step at a time.";
-  if (step === 1) return "Request accepted by the API service.";
+  if (step === 1)
+    return entry === "rest"
+      ? "A support application sends a REST request."
+      : "An AI agent calls a tool that was generated from the API's OpenAPI description.";
   if (step === 2)
-    return mode === "streaming"
-      ? "A partial result is available as a server-sent event. The response is still in progress."
-      : "The client is waiting for the complete response.";
-  return "The example response is complete. Reset to compare the other response mode.";
+    return "The shared case workflow handles it. The same workflow serves both entry points.";
+  return entry === "rest"
+    ? "The application receives a JSON response. Reset to compare the agent's path."
+    : "The agent receives a tool result. Reset to compare the REST path.";
+}
+
+export function migrationPhase(migrated: number) {
+  if (migrated === 0)
+    return "No service has moved yet. Advance the illustrative migration one service at a time.";
+  if (migrated < MIGRATED_SERVICES)
+    return `${migrated} of ${MIGRATED_SERVICES} services use the new identity configuration. Each one follows the same shared pattern.`;
+  return `All ${MIGRATED_SERVICES} services use the new identity configuration. The migration this illustrates took five days.`;
 }

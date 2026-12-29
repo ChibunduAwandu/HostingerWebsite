@@ -60,6 +60,9 @@ export default function Laboratory({
   const [unavailable, setUnavailable] = useState(false);
   const [ready, setReady] = useState(false);
   const [inView, setInView] = useState(true);
+  // The 3D world is about 3 MB of code and models. It is fetched once the lab comes within
+  // a screen of the viewport, so a visitor who never scrolls this far never downloads it.
+  const [near, setNear] = useState(false);
   const [pageVisible, setPageVisible] = useState(!document.hidden);
   const root = useRef<HTMLElement>(null);
   const running = inView && pageVisible && !paused && !reducedMotion;
@@ -77,6 +80,15 @@ export default function Laboratory({
       document.removeEventListener("visibilitychange", visibility);
     };
   }, []);
+  useEffect(() => {
+    if (near || !root.current) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => entry.isIntersecting && setNear(true),
+      { rootMargin: "100% 0px" },
+    );
+    observer.observe(root.current);
+    return () => observer.disconnect();
+  }, [near]);
   useEffect(() => {
     if (reducedMotion) {
       setPaused(true);
@@ -245,25 +257,27 @@ export default function Laboratory({
           data-obstructed={isObstructed(obstacle)}
           data-progress={progress.toFixed(3)}
         >
-          <WorldBoundary onFail={() => setUnavailable(true)}>
-            <Suspense fallback={null}>
-              <World
-                chapter={chapter}
-                surface={surface}
-                obstacle={obstacle}
-                failed={failed}
-                progress={progress}
-                running={running}
-                reducedMotion={reducedMotion || paused}
-                onReady={setReady}
-                onFail={setUnavailable}
-                onObstacle={(value) => {
-                  setTouring(false);
-                  setObstacle(value);
-                }}
-              />
-            </Suspense>
-          </WorldBoundary>
+          {near && (
+            <WorldBoundary onFail={() => setUnavailable(true)}>
+              <Suspense fallback={null}>
+                <World
+                  chapter={chapter}
+                  surface={surface}
+                  obstacle={obstacle}
+                  failed={failed}
+                  progress={progress}
+                  running={running}
+                  reducedMotion={reducedMotion || paused}
+                  onReady={setReady}
+                  onFail={setUnavailable}
+                  onObstacle={(value) => {
+                    setTouring(false);
+                    setObstacle(value);
+                  }}
+                />
+              </Suspense>
+            </WorldBoundary>
+          )}
           {unavailable ? (
             <div className="lab-fallback">
               <img

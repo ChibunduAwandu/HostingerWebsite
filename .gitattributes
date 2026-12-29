@@ -1,0 +1,2 @@
+# The Vigil example report is hashed by the page, so every checkout must receive the same bytes.
+public/vigil/quickstart.json -text

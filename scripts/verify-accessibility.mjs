@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import { spawn } from "node:child_process";
-import { launchVerificationBrowser } from "./verification-browser.mjs";
+import {
+  launchVerificationBrowser,
+  reapplyForcedColors,
+  textBelowFloor,
+} from "./verification-browser.mjs";
 import AxeBuilder from "@axe-core/playwright";
 
 const base = process.env.BASE_URL || "http://127.0.0.1:4278/";
@@ -30,7 +34,10 @@ const server = process.env.BASE_URL
 let browser;
 let closeBrowser;
 const results = [];
+// Whether the configuration being run emulates forced colours.
+let forcedColors = false;
 async function audit(page, name) {
+  await reapplyForcedColors(page, forcedColors);
   const report = await new AxeBuilder({ page })
     .withTags([
       "wcag2a",
@@ -121,6 +128,7 @@ async function reflow(page, label) {
     return issues;
   });
   assert.deepEqual(problems, [], label);
+  assert.deepEqual(await textBelowFloor(page), [], `${label}: small text`);
 }
 async function ready(page) {
   await page
@@ -168,8 +176,16 @@ try {
     page.setDefaultNavigationTimeout(15000);
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
+    forcedColors = Boolean(config.forced);
     await page.goto(base, { waitUntil: "networkidle" });
+    // The lab's 3D mounts only once the visitor scrolls near it.
+    assert.equal(await page.locator(".lab-viewport canvas").count(), 0);
+    await page.getByTestId("lab-stage").scrollIntoViewIfNeeded();
     await ready(page);
+    // Vigil's report loads on the way past, so the whole-page scans cover its loaded state.
+    await page
+      .locator('[data-testid="vigil-board"][data-state="ready"]')
+      .waitFor();
     await page.evaluate(() => document.fonts.ready);
     if (config.text)
       await page.addStyleTag({ content: "html{font-size:200% !important}" });
@@ -230,7 +246,12 @@ try {
           .getByRole("button", { name: "Follow the signal" })
           .isDisabled(),
       );
-      assert(await page.getByText(/Reduced motion is on/).isVisible());
+      assert(
+        await page
+          .locator(".motion-lab")
+          .getByText(/Reduced motion is on/)
+          .isVisible(),
+      );
     }
     await page.getByRole("tab", { name: /Act/ }).press("Home");
     await ready(page);

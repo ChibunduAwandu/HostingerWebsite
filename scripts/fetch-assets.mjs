@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 const cache = "test-artifacts/source-assets";
 const menagerie = "8161bba264d7fa7c99ca301e91e7fb44737676ad";
 const khronos = "90d7ede14c7e280af263824604b427a1ca02cb66";
-const robots = ["unitree_go2", "shadow_hand", "franka_emika_panda"];
+const robots = ["franka_emika_panda"];
 async function download(url, destination) {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`${response.status}: ${url}`);
@@ -35,15 +35,13 @@ const files = tree.filter(
 const provenance = [];
 for (let i = 0; i < files.length; i += 6) {
   const batch = await Promise.all(
-    files
-      .slice(i, i + 6)
-      .map(async (f) => ({
-        path: f.path,
-        ...(await download(
-          `https://raw.githubusercontent.com/google-deepmind/mujoco_menagerie/${menagerie}/${f.path}`,
-          `${cache}/${f.path}`,
-        )),
-      })),
+    files.slice(i, i + 6).map(async (f) => ({
+      path: f.path,
+      ...(await download(
+        `https://raw.githubusercontent.com/google-deepmind/mujoco_menagerie/${menagerie}/${f.path}`,
+        `${cache}/${f.path}`,
+      )),
+    })),
   );
   provenance.push(...batch);
 }
@@ -67,11 +65,7 @@ for (const resource of [...car.buffers, ...car.images])
       `${cache}/car-source/${resource.uri}`,
     ),
   );
-for (const [id, file] of [
-  ["go2", "unitree_go2/go2.png"],
-  ["hand", "shadow_hand/shadow_hand.png"],
-  ["panda", "franka_emika_panda/panda.png"],
-])
+for (const [id, file] of [["panda", "franka_emika_panda/panda.png"]])
   await download(
     `https://raw.githubusercontent.com/google-deepmind/mujoco_menagerie/${menagerie}/${file}`,
     `${cache}/${id}-preview.png`,
