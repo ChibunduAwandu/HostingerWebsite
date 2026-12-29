@@ -8,6 +8,7 @@ What `npm run verify` checks, how to run it, and what the last run showed.
 npm run build
 npm run verify                      # every configuration, about eleven minutes on a fast laptop
 CASE=phone npm run verify           # one configuration (comma-separate for several)
+PART=devices npm run verify         # one of the seven parts CI runs side by side
 VERIFY_BROWSER=webkit npm run verify           # the same in Safari's engine
 BASE_URL=https://example.com/ npm run verify   # another deployment; skips the build-weight check
 VERIFY_SLOWDOWN=4 CASE=desktop npm run verify  # rehearse a slow machine (Chrome only)
@@ -90,7 +91,15 @@ It is the same engine as Safari, not the same browser: see "Not covered".
 
 ## Rehearsing a slow machine
 
-`VERIFY_SLOWDOWN=4` makes Chrome render WebGL in software and runs each page's main thread four times slower; the suite stretches its waits to match. It approximates a hosted CI runner; it is not one, and it is slow itself: allow nine minutes for `desktop` alone. CI itself sets `VERIFY_PATIENCE=3`, which stretches the waits without slowing anything further.
+`VERIFY_SLOWDOWN=4` makes Chrome render WebGL in software and runs each page's main thread four times slower; the suite stretches its waits to match. It is slow itself: allow nine minutes for `desktop` alone. It is a rehearsal of a hosted CI runner and a mild one: GitHub's runner draws about two frames a second where the rehearsal draws nine, and `desktop` takes 39 minutes there. CI itself sets `VERIFY_PATIENCE=3`, which stretches the waits without slowing anything further.
+
+## In CI
+
+The workflow (`.github/workflows/deploy.yml`) checks formatting and builds once, then runs the suite on that build in seven parts, each a job of its own: `desktop`, `devices` (the six other screens), `settings` (reduced motion, forced colours, no WebGL, no JavaScript and the rationed frame rate) and the four sweeps. A hosted runner has no GPU, so Chromium draws the scene in software there, and everything that waits on a frame slows down with it. As one job the suite would need over two hours.
+
+The parts are named in the suite's own table of configurations (`part:`); a configuration that names none is a part by itself. The workflow asks the suite for the list (`node scripts/verify-site.mjs --parts`) and starts a job for each, so a new configuration is tested in CI without the workflow changing. `PART=devices npm run verify` runs one part here.
+
+The jobs are pinned to `ubuntu-24.04`. Playwright installs its browser only on the Ubuntu releases it knows, and 1.60, the version in `package-lock.json`, does not know 26.04, which `ubuntu-latest` now is. Newer versions do (1.66.1 lists it); move the pin and Playwright together.
 
 ## Last run
 
@@ -125,7 +134,7 @@ It is the same engine as Safari, not the same browser: see "Not covered".
 - The link-preview image was retaken after these runs. The rebuilt `dist/` was compared with the one that was run: every other file is byte-identical.
 - Deployed to chibunduawandu.com the same day, from commit `70a4a41`. Every file of the build was then fetched from the live address: 26 of 27 are byte-identical, and the link-preview image is the same 1200 × 630 picture recompressed by the host's CDN (114 kB). Files only the old site had return 404.
 - Against the live address (`BASE_URL`, with `WARMUP_BROWSER=1`), `desktop` and `phone` passed in Chrome (131 s, 82 s) and in WebKit (123 s, 77 s). The other configurations were not run there.
-- The suite has not yet run in CI, and at present it cannot: the workflow's browser-install step fails on GitHub's `ubuntu-latest` image, now Ubuntu 26.04, which Playwright 1.60 does not support. Pinning the job to `ubuntu-24.04` or updating Playwright should clear that; neither has been tried.
+- In CI the suite first ran on 29 December, as one job on GitHub's `ubuntu-24.04` runner (the Chromium that Playwright 1.60 installs, software WebGL, `VERIFY_PATIENCE=3`), and was cancelled at the job's 90-minute limit. The twelve configurations it reached all passed: desktop in 2340 s, laptop 342 s, tablet 303 s, tablet-landscape 257 s, phone 480 s, small-phone 153 s, landscape-phone 208 s, reduced-motion 277 s, forced-colors 187 s, no-webgl 16 s, no-javascript 0 s and frame-rate 107 s, its second half skipped because all 20 frames it sampled came off the beat. The four sweeps were not reached. The suite was then split into parts (see "In CI").
 
 What the runs behind this build caught, all since fixed:
 

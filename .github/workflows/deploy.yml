@@ -13,14 +13,48 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      parts: ${{ steps.parts.outputs.list }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npx prettier --check .
+      - run: npm run build
+      # The suite names the parts it runs in. Each becomes a job below, so a configuration
+      # added to the suite is tested here without this file changing.
+      - id: parts
+        run: echo "list=$(node scripts/verify-site.mjs --parts)" >> "$GITHUB_OUTPUT"
+      # Every part tests these bytes, and they are what the deploy job publishes.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: production-build
+          path: dist/
+          retention-days: 7
+
   verify:
+    needs: build
     # Pinned rather than `ubuntu-latest`: Playwright installs its browser only on the Ubuntu
     # releases it knows, and the version in package-lock.json (1.60) does not know 26.04, which
     # `ubuntu-latest` now is. Move this pin and Playwright together.
     runs-on: ubuntu-24.04
-    # One browser suite, sixteen configurations, on a runner that renders WebGL in software. The
-    # suite has its own timeouts, so this limit only guards against a runner that stops responding.
+    # The runner has no GPU and draws the scene in software, at about two frames a second, so
+    # the suite that takes eleven minutes on a laptop needs over two hours here in one go. It
+    # runs in parts, side by side; the longest takes about forty minutes. The suite has its own
+    # timeouts, so this limit only guards against a runner that stops responding.
     timeout-minutes: 90
+    strategy:
+      # Every part runs even when another fails, so one run reports on all of them. Any
+      # failure fails the run, and the build is then not published.
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.build.outputs.parts) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -29,24 +63,20 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npx prettier --check .
-      - run: npm run build
-      # Every configuration runs even when an earlier one fails, so one run reports on all
-      # of them. Any failure fails the job, and the build is then not offered for publishing.
-      # The runner has no GPU: waits are stretched for software-rendered WebGL.
+      - uses: actions/download-artifact@v4
+        with:
+          name: production-build
+          path: dist/
+      # Waits are stretched for software-rendered WebGL.
       - run: npm run verify
         env:
+          PART: ${{ matrix.part }}
           VERIFY_PATIENCE: 3
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: browser-verification
+          name: browser-verification-${{ matrix.part }}
           path: test-artifacts/site/
-          retention-days: 7
-      - uses: actions/upload-artifact@v4
-        with:
-          name: production-build
-          path: dist/
           retention-days: 7
 
   deploy:

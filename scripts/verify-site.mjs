@@ -6,6 +6,7 @@
 //
 //   npm run build && npm run verify            every configuration
 //   CASE=phone npm run verify                  one configuration
+//   PART=devices npm run verify                one of the parts CI runs side by side
 //   VERIFY_BROWSER=webkit npm run verify       in Safari's engine (or firefox) instead of Chrome
 //   BASE_URL=https://example.com/ npm run verify   another deployment (skips the weight check)
 import assert from "node:assert/strict";
@@ -92,15 +93,22 @@ const PHONES = [
 
 const CASES = [
   { name: "desktop", viewport: { width: 1440, height: 900 }, play: "full" },
-  { name: "laptop", viewport: { width: 1280, height: 720 } },
-  { name: "tablet", viewport: { width: 820, height: 1180 }, touch: true },
+  { name: "laptop", part: "devices", viewport: { width: 1280, height: 720 } },
+  {
+    name: "tablet",
+    part: "devices",
+    viewport: { width: 820, height: 1180 },
+    touch: true,
+  },
   {
     name: "tablet-landscape",
+    part: "devices",
     viewport: { width: 1180, height: 820 },
     touch: true,
   },
   {
     name: "phone",
+    part: "devices",
     viewport: { width: 390, height: 844 },
     touch: true,
     scale: 2,
@@ -108,30 +116,49 @@ const CASES = [
   },
   {
     name: "small-phone",
+    part: "devices",
     viewport: { width: 320, height: 568 },
     touch: true,
     scale: 2,
   },
   {
     name: "landscape-phone",
+    part: "devices",
     viewport: { width: 844, height: 390 },
     touch: true,
     scale: 2,
   },
   {
     name: "reduced-motion",
+    part: "settings",
     viewport: { width: 1440, height: 900 },
     reduced: true,
   },
   {
     name: "forced-colors",
+    part: "settings",
     viewport: { width: 1280, height: 800 },
     forced: true,
   },
-  { name: "no-webgl", viewport: { width: 1440, height: 900 }, webgl: false },
-  { name: "no-javascript", viewport: { width: 1280, height: 800 }, js: false },
+  {
+    name: "no-webgl",
+    part: "settings",
+    viewport: { width: 1440, height: 900 },
+    webgl: false,
+  },
+  {
+    name: "no-javascript",
+    part: "settings",
+    viewport: { width: 1280, height: 800 },
+    js: false,
+  },
   // The browser's frames rationed, as a struggling device and a power-saving one give them.
-  { name: "frame-rate", viewport: { width: 1440, height: 900 }, pacing: true },
+  {
+    name: "frame-rate",
+    part: "settings",
+    viewport: { width: 1440, height: 900 },
+    pacing: true,
+  },
   // One page resized through the windows people really have, judged on layout alone: with
   // motion on, and with it off (the paused notes take room of their own).
   {
@@ -161,6 +188,35 @@ const CASES = [
     reduced: true,
   },
 ];
+
+/**
+ * The parts the suite can be run in, one job each on a hosted CI runner. A runner has no GPU
+ * and draws the scene in software at about two frames a second, so what takes eleven minutes
+ * on a laptop takes well over two hours there in one go. A configuration that names no part
+ * is a part by itself, so a new one is run in CI without the workflow being told about it.
+ */
+const partOf = (c) => c.part ?? c.name;
+const PARTS = [...new Set(CASES.map(partOf))];
+
+/** The configurations asked for: every one, those of one part (PART), or those named (CASE). */
+function wantedCases() {
+  const names = process.env.CASE ? process.env.CASE.split(",") : null;
+  const part = process.env.PART || null;
+  for (const name of names ?? [])
+    assert(
+      CASES.some((c) => c.name === name),
+      `CASE: no configuration is called "${name}". There are: ${CASES.map((c) => c.name).join(", ")}`,
+    );
+  assert(
+    !part || PARTS.includes(part),
+    `PART: no part is called "${part}". There are: ${PARTS.join(", ")}`,
+  );
+  const wanted = CASES.filter(
+    (c) => (!names || names.includes(c.name)) && (!part || partOf(c) === part),
+  );
+  assert(wanted.length, `none of ${names} is in the part "${part}"`);
+  return wanted;
+}
 
 /** SHA-256 of the example report as published in the Vigil repository. */
 const PUBLISHED_REPORT =
@@ -1601,6 +1657,12 @@ async function weigh() {
 
 // ---------- Run ----------
 
+// The workflow asks which parts there are and starts a job for each.
+if (process.argv.includes("--parts")) {
+  console.log(JSON.stringify(PARTS));
+  process.exit(0);
+}
+const wanted = wantedCases();
 await fs.mkdir(out, { recursive: true });
 const chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const executablePath = await fs.access(chrome).then(
@@ -1659,15 +1721,13 @@ try {
         : ["--ignore-gpu-blocklist", "--enable-unsafe-swiftshader"],
   });
   close = launched.close;
-  const chosen = CASES.filter(
-    (c) => !process.env.CASE || process.env.CASE.split(",").includes(c.name),
-  ).filter((c) => {
+  const chosen = wanted.filter((c) => {
     // Safari has no forced-colours mode to emulate.
     const skip = Boolean(c.forced) && engineName === "webkit";
     if (skip) console.log(`SKIP ${c.name}: ${engineName} has no such mode`);
     return !skip;
   });
-  assert(chosen.length, `no case is called ${process.env.CASE}`);
+  assert(chosen.length, `${engineName} runs none of what was asked for`);
   for (const c of chosen) {
     const started = Date.now();
     try {
