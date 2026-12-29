@@ -1,116 +1,159 @@
-# Collection Verification
+# Verification
 
-## December 28, 2026 update
+What `npm run verify` checks, how to run it, and what the last run showed.
 
-Tested with installed Chrome on macOS. This update was published to chibunduawandu.com on December 28, 2026, straight from the working tree, and committed afterwards; CI has not run on it. Everything below this section records the September 12, 2026 release; where the two differ, this section describes the current code.
+## Running it
 
-What changed:
+```sh
+npm run build
+npm run verify                      # every configuration, about eleven minutes on a fast laptop
+CASE=phone npm run verify           # one configuration (comma-separate for several)
+PART=devices npm run verify         # one of the seven parts CI runs side by side
+VERIFY_BROWSER=webkit npm run verify           # the same in Safari's engine
+BASE_URL=https://example.com/ npm run verify   # another deployment; skips the build-weight check
+VERIFY_SLOWDOWN=4 CASE=desktop npm run verify  # rehearse a slow machine (Chrome only)
+```
 
-- The explorer holds one model, the concept vehicle. The layout suite exercises its 15 assemblies and no longer switches exhibits; the no-WebGL and failed-model cases check the vehicle's preview. The check for clipped robot geometry went with the robots.
-- Choosing a view now glides the camera for about a second, paced by the clock, and auto-rotation resumes when it arrives. A zoom pressed in mid-flight changes the flight's course instead of being dropped.
-- The model's parts now ease to their places. Pressed from rest, "Explode model" used to place every part in its first frame, because a demand-rendered frame reports the whole pause before it as its duration.
-- A view change or reset now cancels whatever turn the controls still owe from a drag. Damping pays that off a share per frame, so on a slow device it outlasted the flight and carried the camera past the view.
-- The lab's 3D mounts only when it is within one screen of the viewport. The lab suite first asserts that no Three.js chunk or model has been requested and no canvas mounted, then scrolls to it. The accessibility suite scrolls to it before waiting for it, and waits for the Vigil report so its whole-page scans cover that section loaded.
-- The Apple suite was rewritten for the new studies ([notes](APPLE_EXPERIENCE.md)) and a Vigil suite added ([notes](VIGIL.md)).
-- Forced colors: Chrome stops painting emulated forced colors after a screenshot taller than the viewport while still matching the media query, which made axe report contrast failures no visitor could see. The Apple, Vigil, and accessibility suites re-apply the emulation before every scan. The September forced-colors failure in the Apple suite was this artifact.
-- Selectors that became ambiguous once the page gained a second slider, a second Vigil link, and a second reduced-motion note were scoped by name or section.
+The suite (`scripts/verify-site.mjs`) serves `dist/` itself on port 4276, so build first, do not rebuild while it runs, and run one suite at a time. On macOS it drives installed Chrome with the GPU; elsewhere it uses Playwright's Chromium with software WebGL (`npx playwright install --with-deps chromium`). Screenshots of every chapter, the axe reports and `results.json` go to `test-artifacts/site/`, which Git ignores and CI keeps for a week.
 
-### Motion checks
+A configuration reports everything it found in its chapters at once, with the step that stopped it if one did, so one run is enough to see what needs fixing.
 
-The layout suite has five checks for the explorer's motion. Each was run against a build with its fix removed and failed as intended; the last fails only in the slow rehearsal described below, because a fast machine pays the debt off before it shows.
+Against a live host that puts a browser check in front of a first automated visit, as Hostinger's CDN does, add `WARMUP_BROWSER=1`: each configuration then opens the page once and waits eight seconds before it starts judging.
 
-| Check                                                              | Failure when the fix is removed                                       |
-| ------------------------------------------------------------------ | --------------------------------------------------------------------- |
-| A view change takes about a second, then holds still               | "The Side view took 0.08 s to reach; a glide takes about one second"  |
-| A zoom pressed in mid-flight still arrives zoomed                  | "A zoom pressed during a view change was lost"                        |
-| The model is still turning after a preset is chosen while rotating | "Auto-rotation stalled after a view preset was chosen"                |
-| The parts take time to separate                                    | "The parts separated in 17 ms; they should ease apart, not be placed" |
-| A reset straight after a drag leaves the camera at rest            | "Scrolling past the stage moved the model" (slow rehearsal only)      |
+## What is checked
 
-### Rehearsing a slow machine
+**Before any browser opens**
 
-`VERIFY_SLOWDOWN=4` in front of any suite command makes Chrome render WebGL in software and runs each page's main thread four times slower. It approximates a hosted CI runner; it is not one.
+- The Vigil report: the suite downloads the served file, compares its SHA-256 with the fingerprint published in the Vigil repository, rebuilds the Merkle root with its own code, works out how many hashes the opening alert's proof needs, and confirms that a one-word edit changes the root. The page is later compared with these answers, not with its own.
+- Build weight: scripts, styles, fonts and the car model against budgets; that the link-preview image the page names is in the build and under 300 kB; and that nothing from the old site is still shipped.
 
-The first rehearsal failed in two suites. The layout suite found the camera drifting after a reset, which was the damping defect above. The lab suite timed out waiting for its guided sequence, which is paced by timers and simply runs longer on a slow machine. Both were hidden by waits that only hold on a fast computer, so the waits changed:
+**Twelve devices and settings**
 
-- After a camera move the layout suite waits for the stage's own count of completed flights instead of a fixed delay.
-- Zoom checks wait until the stage has shown the same picture for about a second.
-- The lab suite allows a minute for each step of the guided sequence and the robot cycle, and asserts only that the step is reached.
-- Picture comparisons poll until the picture changes instead of sampling once after a short pause.
+| Configuration    | Window     | Notes                                                           |
+| ---------------- | ---------- | --------------------------------------------------------------- |
+| desktop          | 1440 × 900 | every control, by button and by clicking the 3D scene; keyboard |
+| laptop           | 1280 × 720 | plus the proof                                                  |
+| tablet           | 820 × 1180 | touch                                                           |
+| tablet-landscape | 1180 × 820 | touch                                                           |
+| phone            | 390 × 844  | touch; every control by button, and a tap on the 3D road        |
+| small-phone      | 320 × 568  | touch                                                           |
+| landscape-phone  | 844 × 390  | touch                                                           |
+| reduced-motion   | 1440 × 900 | the camera cuts, the scenes stand still and say so              |
+| forced-colors    | 1280 × 800 | Windows high-contrast emulation                                 |
+| no-webgl         | 1440 × 900 | the page without its scene; the proof still works               |
+| no-javascript    | 1280 × 800 | the plain summary in `index.html`                               |
+| frame-rate       | 1440 × 900 | the browser's frames rationed; see below                        |
 
-The lab suite also gained the 12 px text check in each chapter, which the other four suites already had.
+In each of the first ten, for each of the six chapters:
 
-### Results
+- the opening curtain lifts, the scene is running (or the page says it cannot), and there is exactly one canvas;
+- the chapter's heading is the right one and the résumé link is on screen;
+- layout, judged from boxes on the screen: no sideways scrolling; every word and control inside the window; nothing that needs scrolling inside the chapter as it arrives; no words under the header's controls; no control covered by, or overlapping, another; targets at least 24 px, or 40 px on touch;
+- the same again with the chapter's folded copy unfolded ("About this work", "About this scene"), where the words may scroll in place but their box must be in reach;
+- no rendered text under 12 px;
+- an axe scan with the WCAG 2 A/AA, 2.1 A/AA, 2.2 AA and best-practice rules and no exclusions;
+- the scene is really drawn (the picture has a spread of brightness with the page's words hidden) and differs from the previous chapter's, so the camera has travelled.
 
-On the final build at normal speed: TypeScript and Vite build pass; layout 10 of 10 configurations; lab 9 of 9; accessibility 56 scans with zero violations; Apple 45 scans with zero violations; Vigil 33 scans with zero violations. The five suites take about 8 minutes on an M2 Max.
+Then the controls. The suite presses each one and waits for the outcome the page announces to screen readers:
 
-On the same build under the slow rehearsal the counts are the same. Layout, lab, and Vigil each passed twice; accessibility and Apple passed once on this build and once on the one before it. A slow pass takes about 25 minutes, 9 to 11 of them in the lab suite, where each configuration presses a slider key 150 times and every press redraws the scene in software.
+- **Perception**: the overlay switches off and on (and with the P key); someone sent across is counted, the car gives way and then drives on; a click on the road (desktop) or a tap on it (phone) sends another.
+- **Production AI**: a request sent as an application and one sent as an agent are both answered by the shared workflow; four services migrate one at a time and the migration starts over; on desktop the same by clicking an application, the agent and a service in the scene.
+- **Resilience**: the first run of the fix changes 48 servers, the second changes nothing, four knocked out of line are the only four the third run changes; a server switched off by button, and on desktop by clicking it, is counted.
+- **Markets**: the sweep finds all 66 alerts and the six flagged traders; the card shows the report's own title, trader and time for the opening alert; the proof holds with the number of hashes the suite worked out; after "Edit the alert" it fails; restored, it holds again; Next and Previous move through the alerts; on desktop a click on a marker in the scene opens its alert; the sweep replays.
+- Buttons that are busy (the fix, the proof, the sweep) keep keyboard focus while they work.
+- Pause motion stops the scenes and disables what needs them; Play brings them back.
+- The credits open as a dialog with focus inside, carry the required statements and working licence links, pass their own axe scan, close on Escape and return focus to the button.
+- Contact links point where they should.
+- Clicks in the scene are made the way a person makes them: the pointer sweeps back and forth until the hint beside it offers the action, waits for the camera (which leans toward the pointer) to settle, and clicks only if the offer still stands.
+- On the touch configurations, a finger dragged up the screen scrolls the page, whether it starts on the scene or on the words (Chrome only: real touch input needs its protocol).
+- On desktop, a full Tab walk: the skip link comes first, every control is reached in chapter order, each shows a focus outline of at least 2 px and is on screen when focused.
 
-The Vigil suite failed once in the rehearsal before its pause check was corrected. The readout is drawn one render behind the replay's clock, so on a slow machine its last step can land just after Pause, and the check sampled it too early. It now waits for the readout to stop and then requires it to stay. Run against a build whose replay loop is never cancelled, the corrected check fails with "The replay kept running after Pause".
+Throughout, any console error, page error, failed request, response of 400 or more, or request to another origin fails the configuration. So does a second download of the car model in one page load, or a font file other than the two the weight budget counts.
 
-No stylesheet declares a font size under 12 px, and all five suites measure rendered text against that floor.
+**The frame-rate watch**
 
-Defects the suites caught while this update was written, all fixed: the two motion defects above; a pressed-and-hovered Vigil lane label at 1.99:1 contrast; stepper buttons shrinking below 44 px and the trader table overflowing at 320 px; the header navigation overflowing under widened text spacing once it had a fourth link, and that link's 28 px target.
+The page lowers its own quality when a device cannot keep up (`src/world/World.tsx`). `frame-rate` takes over the page's animation frames before it starts. First it hands them on unevenly, about 26 a second, as a struggling device draws them: the page must step down to its lightest scene, still draw it, and report no errors on the way. Then it gives an even thirty a second, as a phone in a low-power mode does: the page must keep the scene it started with. The suite reads back the gaps it really gave; on a machine too slow to be given an even thirty, the second half is skipped and the result line says so.
 
-Build output: application entry 223 KB (70 KB gzip), stylesheet 67 KB (13 KB gzip), lab scene 32 KB, explorer 26 KB, shared 3D helpers 262 KB, Three.js 700 KB, car model 3.4 MB, robot-arm animation 0.6 MB, Vigil report 61 KB. Vite still reports its large-chunk advisory for Three.js.
+**Four sweeps of window sizes**
 
-First-visit weight, measured in Chrome with no network delay: before any scrolling a 1440 x 900 desktop makes 10 requests for 428 KB of decoded content and an emulated Pixel 7 makes 9 for 367 KB, with no canvas and no 3D code or model. The desktop figure includes the 61 KB Vigil report, which is fetched once that section is within two screens. Reaching the lab adds about 4.4 MB (Three.js, the 3D helpers, the lab scene, and the car model).
+One page is resized through common windows and judged on layout alone, folded and unfolded, in every chapter. `window-sizes` covers eighteen laptop and monitor windows from 1024 × 640 to 3440 × 1300; `phone-sizes` covers twelve upright phone and tablet screens from 320 × 568 to 1080 × 1920, including the short viewports a phone browser leaves when its own bars are showing (375 × 553, 390 × 664). Each runs again with motion off (`-still`), because the paused notes take room of their own.
 
-The September build, measured the same way on the live site just before this update replaced it: 15 requests and 4.7 MB on the desktop, 13 requests and 4.6 MB on the phone, with Three.js, the explorer, and the car model all requested on arrival.
+## Other browsers
 
-`npm audit --omit=dev` reports one advisory, in `cross-spawn`, which `@react-three/drei` lists through `cross-env`. It is a Node process helper and is not in the browser bundle. The full audit lists four more, all in build and test tooling (`vite`, `sharp`, `semver`, `source-map-js`). No dependency version was changed in this update; `npm audit fix` would move Vite, so it wants its own build and verification pass.
+`VERIFY_BROWSER=webkit` runs the suite in Playwright's build of WebKit, the engine inside Safari (`npx playwright install webkit` first). `VERIFY_BROWSER=firefox` is accepted too, after `npx playwright install firefox`, but has never completed a run: see the last run below. Results go to `test-artifacts/site-webkit/` or `test-artifacts/site-firefox/`, beside Chrome's. Four things differ:
 
-### Deployment
+- `forced-colors` is skipped in WebKit, which has no such mode.
+- The finger-drag check is skipped outside Chrome.
+- In WebKit the keyboard walk presses Option+Tab. Plain Tab skips links and buttons in Safari unless the visitor has turned on "Press Tab to highlight each item on a webpage"; Option+Tab reaches them either way.
+- Firefox has no phone emulation, so there a phone is a small window with a touch screen.
 
-Published on December 28, 2026 with the Hostinger CLI: `hostinger up dist --domain chibunduawandu.com`, first with `--dry-run`. It replaces the whole document root. Before it ran, the server's folder was listed through Hostinger's API: it held only files from earlier builds of this repository, with no `.htaccess` or other hidden file, and Hostinger's weekly backup of December 24 holds that state.
+It is the same engine as Safari, not the same browser: see "Not covered".
 
-Checked on the live site afterwards:
+## Rehearsing a slow machine
 
-- The page is the new build. Of its 39 files, 38 are byte-identical to the build the suites passed. The 39th, `social-preview.png`, is re-encoded by Hostinger's CDN on the way out; decoded, all 756,000 pixels match.
-- The server's file list holds those 39 files and nothing else. The 13 retired files and three sampled bundles from older builds return 404.
-- Plain HTTP redirects to HTTPS.
+`VERIFY_SLOWDOWN=4` makes Chrome render WebGL in software and runs each page's main thread four times slower; the suite stretches its waits to match. It is slow itself: allow nine minutes for `desktop` alone. It is a rehearsal of a hosted CI runner and a mild one: GitHub's runner draws about two frames a second where the rehearsal draws nine, and `desktop` takes 39 minutes there. CI itself sets `VERIFY_PATIENCE=3`, which stretches the waits without slowing anything further.
 
-`scripts/deploy-hostinger.sh` was not used. Its removal of retired files has only been run against a local scratch folder, never over SSH, so its first real use should be a dry run.
+## In CI
 
-### Not covered
+The workflow (`.github/workflows/deploy.yml`) checks formatting and builds once, then runs the suite on that build in seven parts, each a job of its own: `desktop`, `devices` (the six other screens), `settings` (reduced motion, forced colours, no WebGL, no JavaScript and the rationed frame rate) and the four sweeps. A hosted runner has no GPU, so Chromium draws the scene in software there, and everything that waits on a frame slows down with it. As one job the suite would need over two hours.
 
-Safari, Firefox, physical phones, screen readers, and real high-contrast themes.
+The parts are named in the suite's own table of configurations (`part:`); a configuration that names none is a part by itself. The workflow asks the suite for the list (`node scripts/verify-site.mjs --parts`) and starts a job for each, so a new configuration is tested in CI without the workflow changing. `PART=devices npm run verify` runs one part here.
 
-CI has not run on this update, and four of the five suites have never run in CI at all. Only the layout suite has, in its September form, where it took 13 minutes on the hosted runner. The run for the last pushed commit failed in that suite and its logs have expired. The rehearsal above is the nearest local substitute, so the first CI run needs watching; the workflow can be started on a branch with `gh workflow run deploy.yml --ref <branch>` before anything reaches `main`.
+The jobs are pinned to `ubuntu-24.04`. Playwright installs its browser only on the Ubuntu releases it knows, and 1.60, the version in `package-lock.json`, does not know 26.04, which `ubuntu-latest` now is. Newer versions do (1.66.1 lists it); move the pin and Playwright together.
 
-Two changes to the workflow make that first run more useful. Every suite now runs even when an earlier one fails, so one run reports on all five, where the September failure in the layout suite hid the other three. A failed suite still fails the job, and the build is then not offered for publishing. The verify job's time limit was raised from 20 to 90 minutes; each suite has its own timeouts, so the limit only guards against a runner that stops responding.
+## Last run
 
-## September 12, 2026 record
+29 December 2026, on the uncommitted working tree of the `threejs-world` branch: macOS 27.3 on an Apple M2 Max, Node 26, Playwright 1.60.
 
-The subsequent employer-facing redesign and its accessibility testing are recorded in [design and accessibility decisions](DESIGN_ACCESSIBILITY.md), with the later [featured Apple case study](APPLE_EXPERIENCE.md) documented separately. The production observations below describe the earlier published release.
+| Configuration      | Chrome 159  | WebKit 26.4 (Playwright) |
+| ------------------ | ----------- | ------------------------ |
+| desktop            | pass, 118 s | pass, 103 s              |
+| laptop             | pass, 34 s  | pass, 37 s               |
+| tablet             | pass, 25 s  | pass, 25 s               |
+| tablet-landscape   | pass, 24 s  | pass, 23 s               |
+| phone              | pass, 73 s  | pass, 68 s               |
+| small-phone        | pass, 25 s  | pass, 24 s               |
+| landscape-phone    | pass, 26 s  | pass, 25 s               |
+| reduced-motion     | pass, 11 s  | pass, 14 s               |
+| forced-colors      | pass, 19 s  | skipped                  |
+| no-webgl           | pass, 7 s   | pass, 10 s               |
+| no-javascript      | pass, 0 s   | pass, 0 s                |
+| frame-rate         | pass, 26 s  | pass, 27 s               |
+| window-sizes       | pass, 105 s | pass, 105 s              |
+| window-sizes-still | pass, 45 s  | pass, 49 s               |
+| phone-sizes        | pass, 85 s  | pass, 84 s               |
+| phone-sizes-still  | pass, 51 s  | pass, 51 s               |
 
-This records the original collection release and its regression suite, which also passes with the new laboratory. The later local Intelligence in Motion implementation and its additional nine-configuration suite are described in [the experience notes](INTELLIGENCE_IN_MOTION.md). Build sizes and Hostinger observations below refer to the earlier published collection, not an assertion that the new laboratory has been deployed.
+- **Chrome: all 16 configurations passed**, in about eleven minutes. Each of the ten that walk the chapters left 6 axe checks undecided, for a person.
+- **WebKit: all 15 it runs passed.** The frame-rate case reported 6 of 330 frames off the beat; at 8 it would have skipped its second half.
+- **Firefox: not run.** Playwright's Firefox would not start from the sandboxed shell these runs were made in (a macOS sandbox error at launch), so nothing is known about it.
+- Weight: a first visit downloads 2.81 MB (scripts 376 kB compressed, the car 2.29 MB, fonts 142 kB, styles 9 kB).
+- The report: 66 alerts, root `3988a684e5…`, and its SHA-256 matched the published fingerprint.
+- Slowed machine (`VERIFY_SLOWDOWN=4`, where the page draws about nine frames a second and settles on its lightest scene): desktop passed in 524 s and phone in 181 s. `frame-rate` passed in 116 s with its second half skipped, as it reports when a machine cannot be given an even thirty.
+- After the full runs the suite's way of clicking in the scene was changed (item 9 below). Only `desktop` clicks in the scene, so it was run again with the change: Chrome 127 s, WebKit 115 s and the slowed machine above, all passing. The table shows the full runs.
+- The link-preview image was retaken after these runs. The rebuilt `dist/` was compared with the one that was run: every other file is byte-identical.
+- Deployed to chibunduawandu.com the same day, from commit `70a4a41`. Every file of the build was then fetched from the live address: 26 of 27 are byte-identical, and the link-preview image is the same 1200 × 630 picture recompressed by the host's CDN (114 kB). Files only the old site had return 404.
+- Against the live address (`BASE_URL`, with `WARMUP_BROWSER=1`), `desktop` and `phone` passed in Chrome (131 s, 82 s) and in WebKit (123 s, 77 s). The other configurations were not run there.
+- In CI the suite first ran on 29 December, as one job on GitHub's `ubuntu-24.04` runner (the Chromium that Playwright 1.60 installs, software WebGL, `VERIFY_PATIENCE=3`), and was cancelled at the job's 90-minute limit. The twelve configurations it reached all passed: desktop in 2340 s, laptop 342 s, tablet 303 s, tablet-landscape 257 s, phone 480 s, small-phone 153 s, landscape-phone 208 s, reduced-motion 277 s, forced-colors 187 s, no-webgl 16 s, no-javascript 0 s and frame-rate 107 s, its second half skipped because all 20 frames it sampled came off the beat. The four sweeps were not reached. The suite was then split into parts (see "In CI").
 
-September 12, 2026. Production build tested with installed Chrome on macOS. This is browser emulation, not physical mobile-device certification.
+What the runs behind this build caught, all since fixed:
 
-### Automated Checks
+1. On a 320 px phone the name ran off the right edge. The type now scales with the width.
+2. Under 370 px the home link had no name for a screen reader, because its text was hidden. It is now hidden from sight only.
+3. On a phone held sideways (844 × 390) two panels needed scrolling as they arrived, and unfolding "About this work" in Markets pushed the panel off the screen. The paddings are tighter there and the alert card scrolls in place.
+4. In the short viewports a phone browser leaves (320 × 568, 375 × 553) the sheet outgrew its space once motion was paused. The read-outs fold behind "About this work" there.
+5. Four font subsets the page never uses were downloaded as the scene started. The suite now fails on any font file beyond the two it budgets for.
+6. The link-preview image was 392 kB. It is a 156 kB JPEG now, and the suite checks the file the page names.
+7. In WebKit the car model was downloaded twice: the preload hint that Chrome matches to the loader's request was not matched there. The first script now starts one download and the scene reads it; the suite fails on a second request.
+8. In WebKit, closing the credits left keyboard focus on the page, because Safari does not focus a button that is clicked. The page now hands focus back itself.
+9. On the slowed machine the click on an alert marker missed every time. This one was the suite's fault, not the page's: the camera leans toward the pointer, the suite's pointer jumped across the scene at the start of each row, and a far-off marker that slid under it during the lean was gone before a slow machine could click. The sweep now runs back and forth and clicks only what is still under the pointer once the camera has settled.
 
-The full ten-configuration suite passed: 1440x1000 desktop, 1280x720 laptop, 768x1024 tablet, 390x844 mobile, 320x568 small mobile, 844x390 landscape, reduced motion, no WebGL, failed GLB request with recovery to another exhibit, and JavaScript disabled.
+Two more were found by looking, not by the suite, in contact sheets of the opening shot taken over 36 seconds: every twenty seconds or so someone crossed the road right past the camera and filled the frame, and the road's fine grain glittered. Nobody steps out unprompted during the opening shot now, a figure the camera comes right up to dissolves, and the road's highlights are filtered where its grain is smaller than a pixel.
 
-Checks include all four model loads on desktop/mobile; 62 unique source assemblies selected, isolated, and hidden on desktop; keyboard separation; search/empty results/reset; viewing presets; studio lighting; rotation controls; source-dialog focus return; failover/recovery simulation; resume response/PDF signature; email destination; image loading; no horizontal overflow, overlapping main panels, or overlapping controls; and browser/network errors. Separate desktop regression coverage verifies pointer picking and drag-to-orbit through changed rendered pixels. Desktop and mobile coverage also verifies that a wheel or swipe over the stage scrolls the page without moving the model, that Ctrl + wheel and the zoom buttons do zoom it, and that no visible text falls below 12 px. A targeted no-WebGL regression switches exhibits and confirms a static preview rather than a stuck loading overlay.
+## Not covered
 
-Generated screenshots and machine-readable results are in ignored `test-artifacts/collection/`, with targeted checks in `test-artifacts/pointer/` and `test-artifacts/fallback-switch/`. CI reruns the suite and retains verification artifacts for seven days.
-
-### Visual Review
-
-Assembled and exploded views were inspected for the car and robots, including mobile captures. Visual inspection caught and corrected quantized-attribute deformation that a successful TypeScript build alone could not catch. A final review also corrected upper-edge clipping of fully exploded robot links; the test now checks the top image band for clipped geometry. Model switching retains one Canvas to avoid false context-loss failures. The updated resume was rendered and checked as one page. The 1200x630 social image is a screenshot of the actual local application in a dedicated capture layout.
-
-### Build and Release
-
-- TypeScript and Vite production build pass.
-- Production dependency audit reports zero known vulnerabilities.
-- Application entry: approximately 174 KB uncompressed / 56 KB gzip.
-- Lazy 3D module: approximately 285 KB; separate Three.js chunk: approximately 700 KB. Vite still reports its large-chunk advisory.
-- Four GLBs together: approximately 5 MB; only the selected model is downloaded. No measured universal FPS guarantee is asserted.
-- Hostinger dry run validates the allowlisted release and preserves document-root permissions, existing configuration, and prior assets. Deployment creates an external backup and switches the index last.
-
-### Boundaries
-
-No real contact email is sent during automated testing. The visible contact CTA is a mailto link. The failover study is a UI simulation, not backend infrastructure testing. Robot poses are static source poses with illustrative assembly motion, not physical dynamics or model inference. Rack and motherboard are licensed previews pending signed-in model downloads. Safari, Firefox, and real iOS/Android devices have not been tested in this run.
-
-Hostinger can present an automatic browser-check page on the first visit. The initial live mobile run completed its interactions but its strict error check flagged that page's 403 and favicon response. Hosting security was not disabled. `WARMUP_BROWSER=1` allows a normal first navigation to complete the host's automatic check before measuring a subsequent visit in the same browser session; warmed-session results must not be described as first-visit results. No CAPTCHA is solved or bypassed.
+- Safari itself, on a Mac or an iPhone. Playwright's WebKit is the same engine on a desktop GPU without Safari around it: its toolbar that collapses as you scroll, Low Power Mode, the memory limits of a phone and the keyboard settings of a real Mac are not in it. The page's handling of the first two (the pinned part of each chapter follows the visible height; a screen held to thirty frames keeps its quality) is written from how Safari is documented to behave and checked only by simulation.
+- Physical phones. Touch, pixel density and window sizes are emulated on a desktop GPU, so nothing here says how fast the scene runs on a real handset. What the page does when frames arrive badly is checked; whether they do is not.
+- Screen readers. Names, roles, live regions and focus are checked; how the page actually reads in VoiceOver, NVDA or TalkBack is not.
+- Real high-contrast themes. Chrome's forced-colours emulation is checked.
+- Automated checks are not WCAG certification. Each axe scan also lists checks it could not decide (contrast over the moving scene, mostly); they are counted in the output and left for a person.

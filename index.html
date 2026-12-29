@@ -3,14 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f4f4ed" />
+    <meta name="theme-color" content="#04060c" />
+    <meta name="color-scheme" content="dark" />
     <meta
       name="description"
-      content="Chibundu Awandu, Software Engineer at Apple. A visual case study of backend services and AI agent tooling, plus Vigil, a trade-surveillance project whose audit report you can verify in the browser."
+      content="Chibundu Awandu, Software Engineer at Apple. Drive through four systems in one 3D world: pedestrian perception, AI agent tooling, a server-fleet fix that holds, and a trade-surveillance report you can verify in the browser."
     />
     <meta
       name="keywords"
-      content="Chibundu Awandu, software engineer Apple, backend systems engineer, Model Context Protocol, AI agent tooling, trade surveillance, computer vision"
+      content="Chibundu Awandu, software engineer Apple, backend systems engineer, Model Context Protocol, AI agent tooling, trade surveillance, computer vision, three.js portfolio"
     />
     <meta name="author" content="Chibundu Awandu" />
     <meta property="og:type" content="website" />
@@ -21,18 +22,19 @@
     />
     <meta
       property="og:description"
-      content="Software Engineer at Apple. A visual case study of backend services, AI agent tooling, and platform delivery, plus a trade-surveillance project you can verify in the browser."
+      content="Software Engineer at Apple. An interactive 3D drive through four systems I have worked on: perception, production AI, resilience and markets."
     />
     <meta property="og:url" content="https://chibunduawandu.com/" />
     <meta
       property="og:image"
-      content="https://chibunduawandu.com/social-preview.png"
+      content="https://chibunduawandu.com/social-card.jpg"
     />
+    <meta property="og:image:type" content="image/jpeg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta
       property="og:image:alt"
-      content="Chibundu Awandu, Software Engineer at Apple, alongside a conceptual diagram of one case workflow serving both REST requests and AI agent tool calls."
+      content="A silver concept car with its headlights on, on a wet street at night, beside the name Chibundu Awandu and the line Software Engineer at Apple."
     />
     <meta name="twitter:card" content="summary_large_image" />
     <meta
@@ -41,16 +43,28 @@
     />
     <meta
       name="twitter:description"
-      content="Backend services and AI agent tooling at Apple, a verifiable trade-surveillance project, infrastructure security, and computer vision. An engineering portfolio by Chibundu Awandu."
+      content="An interactive 3D drive through four systems: pedestrian perception, AI agent tooling at Apple, a server-fleet fix that holds, and a trade-surveillance report you can verify."
     />
     <meta
       name="twitter:image"
-      content="https://chibunduawandu.com/social-preview.png"
+      content="https://chibunduawandu.com/social-card.jpg"
     />
     <link rel="canonical" href="https://chibunduawandu.com/" />
     <link rel="icon" href="./favicon.svg" />
     <link rel="manifest" href="/site.webmanifest" />
     <title>Chibundu Awandu | Software Engineer at Apple</title>
+    <style>
+      html {
+        background: #04060c;
+      }
+    </style>
+    <noscript>
+      <style>
+        .intro {
+          display: none;
+        }
+      </style>
+    </noscript>
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -78,61 +92,65 @@
     </script>
   </head>
   <body>
-    <div id="root"></div>
-    <noscript
-      ><main
-        style="
-          max-width: 44rem;
-          margin: 4rem auto;
-          padding: 1.5rem;
-          font-family: Georgia, serif;
-        "
-      >
+    <div id="root">
+      <!-- Shown before any script has arrived; the app replaces it with its own curtain. -->
+      <div class="intro" aria-hidden="true">
+        <div class="intro__mark">CA</div>
+        <div class="intro__bar"><span></span></div>
+        <div class="intro__note">Starting the engine</div>
+      </div>
+    </div>
+    <noscript>
+      <main class="nojs">
+        <p class="nojs__kicker">Software Engineer at Apple · Austin, TX</p>
         <h1>Chibundu Awandu</h1>
         <p>
-          Software engineer at Apple. Backend systems, AI agent tooling, and
-          computer vision.
+          I build backend systems for AI products. This site is an interactive
+          3D drive through four systems I have worked on, and it needs
+          JavaScript. The same career details are below and in
+          <a href="/Chibundu_Awandu_Resume.pdf">my résumé</a>.
         </p>
-        <h2>Featured experience: Apple</h2>
+        <h2>Perception · EcoCAR EV Challenge · 2022–2023</h2>
         <p>
-          Since July 2024 I have worked in Backend Engineering in Austin, where
+          As a student researcher with General Motors and Bethune-Cookman
+          University, I integrated driver-assistance systems into an
+          electric-vehicle prototype with C++ and ROS 2, and developed a
+          YOLO-based pedestrian-tracking model in Python and TensorFlow for
+          real-time perception.
+        </p>
+        <h2>Production AI · Apple · 2024–present</h2>
+        <p>
           I own Java and Spring Boot backend services for Apple's unified
           customer-support architecture, delivering AI-assisted conversation,
           summarization, and case-management capabilities from design through
-          production.
+          production. My Model Context Protocol integrations expose enterprise
+          APIs to AI agents, with tools generated from OpenAPI descriptions and
+          case workflows shared between REST and MCP. Three applications share
+          one response logic, and an identity migration covered four services in
+          five days.
+        </p>
+        <h2>Resilience · Splunk and Apple</h2>
+        <p>
+          At Splunk I built a Ruby-based Puppet type and provider to prevent API
+          credential leakage, remediated administrative-credential
+          vulnerabilities across 40+ servers, and improved idempotency and
+          recovery from configuration drift. At Apple I strengthened the
+          scalability and operational resilience of customer-support platforms.
+        </p>
+        <h2>Markets · Vigil · 2023–present</h2>
+        <p>
+          Vigil is my surveillance pipeline for a simulated exchange, built in
+          Python, Kafka and Solidity. It rebuilds the order books from the event
+          stream, checks every trader against ten configurable compliance
+          controls, and produces an audit report that anyone can verify.
+          <a href="https://github.com/ChibunduAwandu/vigil">Vigil on GitHub</a>.
         </p>
         <p>
-          I developed Model Context Protocol integrations that expose enterprise
-          APIs to AI agents, unified the response logic for three
-          customer-support applications, and completed an identity migration
-          across four services in five days. These outcomes are self-reported in
-          my resume, not independently verified benchmarks.
+          <a href="/Chibundu_Awandu_Resume.pdf">Read my résumé</a> or
+          <a href="mailto:chibunduawandu@gmail.com">email me</a>.
         </p>
-        <h2>Personal project: Vigil</h2>
-        <p>
-          A Python and Kafka surveillance pipeline for a simulated exchange. It
-          reconstructs the order books, evaluates trading against ten
-          configurable compliance controls, and produces audit reports secured
-          with report hashes and Merkle proofs.
-          <a href="https://github.com/ChibunduAwandu/vigil">Read the code</a>.
-        </p>
-        <h2>Earlier experience</h2>
-        <p>
-          Splunk: a Puppet type and provider to prevent API credential leakage,
-          and credential remediation across 40+ servers. EcoCar: C++, ROS 2, and
-          YOLO pedestrian tracking.
-        </p>
-        <p>
-          The interactive diagrams, the Vigil report explorer, and the 3D lab
-          require JavaScript. Career details and contact information remain
-          available in the resume.
-        </p>
-        <p>
-          <a href="/Chibundu_Awandu_Resume.pdf">Read my resume</a> or
-          <a href="mailto:chibunduawandu@gmail.com">get in touch</a>.
-        </p>
-      </main></noscript
-    >
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

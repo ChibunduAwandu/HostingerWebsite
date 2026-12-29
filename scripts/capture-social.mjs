@@ -1,44 +1,79 @@
-import { launchVerificationBrowser } from "./verification-browser.mjs";
+// Takes the link-preview image (public/social-card.jpg, 1200×630) from the site's own
+// opening shot, so the card shown when the link is shared is what a visitor then sees.
+//
+//   npm run build && npm run social
 import fs from "node:fs/promises";
+import { spawn } from "node:child_process";
+import sharp from "sharp";
+import { launchVerificationBrowser } from "./verification-browser.mjs";
 
+const PORT = 4275;
+const base = process.env.BASE_URL || `http://127.0.0.1:${PORT}/`;
 const chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const executablePath = await fs.access(chrome).then(
   () => chrome,
   () => undefined,
 );
-const { browser, close } = await launchVerificationBrowser({
-  executablePath,
-  headless: true,
-});
+const server = process.env.BASE_URL
+  ? null
+  : spawn(
+      process.execPath,
+      [
+        "node_modules/vite/bin/vite.js",
+        "preview",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        String(PORT),
+        "--strictPort",
+      ],
+      { stdio: "pipe" },
+    );
+let close;
 try {
-  const page = await browser.newPage({
+  for (let i = 0; i < 80; i++) {
+    if (
+      await fetch(base).then(
+        (response) => response.ok,
+        () => false,
+      )
+    )
+      break;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  const launched = await launchVerificationBrowser({
+    executablePath,
+    headless: true,
+    args:
+      process.platform === "darwin"
+        ? ["--ignore-gpu-blocklist", "--enable-gpu", "--use-angle=metal"]
+        : ["--ignore-gpu-blocklist", "--enable-unsafe-swiftshader"],
+  });
+  close = launched.close;
+  const page = await launched.browser.newPage({
     viewport: { width: 1200, height: 630 },
     deviceScaleFactor: 1,
-    reducedMotion: "reduce",
   });
-  await page.goto(process.env.BASE_URL || "http://127.0.0.1:4175/", {
-    waitUntil: "networkidle",
+  await page.goto(base, { waitUntil: "load" });
+  await page.waitForFunction(() => !document.querySelector(".intro"), null, {
+    timeout: 60000,
   });
-  await page.locator('[data-testid="apple-agent-study"]').waitFor();
-  await page.evaluate(() => document.fonts.ready);
-  // Capture actual case-study HTML. No employer screenshots or fabricated systems.
+  // The card shows the name and the car: the page's controls would only be clutter.
   await page.addStyleTag({
-    content: `
-    body{background:#f4f4ed}.site-header{padding:25px 45px;border:0}.site-header nav{display:none}
-    .portfolio-intro{display:block;padding:80px 30px 0 45px;width:420px}.portfolio-intro h1{font-size:62px}
-    .portfolio-summary>p{font-size:18px;line-height:1.65;margin-top:30px}.portfolio-role{font-size:14px}
-    .experience-index,.portfolio-actions,.motion-lab,.apple-role,.apple-introduction,.apple-outcomes,.apple-story-tabs,.apple-story-copy,.apple-contribution-ledger,.apple-source-note{display:none!important}
-    .apple-experience{position:absolute;left:430px;top:90px;right:35px;margin:0;border:0}
-    .apple-header{padding:0}.apple-header h2{font-size:52px;margin:0;line-height:1.2}
-    .apple-story-panel{display:block;padding:12px 0 0}.apple-study{padding:18px}
-    .apple-board-heading{margin-bottom:10px}.apple-mode-switch,.apple-trace-controls,.apple-live-status{display:none}
-    .apple-experience figure{margin:0}.apple-request-path{padding:16px 0}
-    .apple-experience figcaption{font-size:11px;line-height:1.5;margin-top:14px}
-    .apple-node{padding:12px}.apple-node strong{font-size:14px}.apple-node>span{font-size:11px!important}
-    .vigil-section,.systems-section,.engineer-section,.practice-strip,.contact-section,footer{display:none}
-  `,
+    content:
+      ".hud, .rail, .cue, .hint, .skip, .hero .actions { display: none !important; }",
   });
-  await page.screenshot({ path: "public/social-preview.png" });
+  // Let the headlights' reflections and the rain settle into a typical frame.
+  await page.waitForTimeout(2500);
+  const shot = await page.screenshot({ type: "png" });
+  // A photograph of a scene: JPEG keeps it well under the 300 kB some preview fetchers stop
+  // at, and full-resolution colour keeps the edges of the name clean.
+  await sharp(shot)
+    .jpeg({ quality: 86, mozjpeg: true, chromaSubsampling: "4:4:4" })
+    .toFile("public/social-card.jpg");
+  const { size } = await fs.stat("public/social-card.jpg");
+  console.log(`public/social-card.jpg: ${(size / 1000).toFixed(0)} kB`);
 } finally {
-  await close();
+  await close?.();
+  server?.kill();
 }

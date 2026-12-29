@@ -3,8 +3,8 @@
   "short_name": "Chibundu",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f4f4ed",
-  "theme_color": "#f4f4ed",
+  "background_color": "#04060c",
+  "theme_color": "#04060c",
   "icons": [
     {
       "src": "/favicon.svg",

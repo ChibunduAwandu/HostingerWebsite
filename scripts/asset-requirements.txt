@@ -1,3 +1,0 @@
-mujoco==3.13.0
-trimesh==5.1.0
-numpy==2.5.3

@@ -20,8 +20,8 @@ stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 
 # An explicit allowlist keeps old photos, PHP, and site configuration out of this release.
-for directory in assets models asset-previews licenses vigil; do cp -R "dist/$directory" "$stage/$directory"; done
-for file in index.html favicon.svg site.webmanifest robots.txt sitemap.xml Chibundu_Awandu_Resume.pdf social-preview.png; do cp "dist/$file" "$stage/$file"; done
+for directory in assets models licenses vigil; do cp -R "dist/$directory" "$stage/$directory"; done
+for file in index.html favicon.svg site.webmanifest robots.txt sitemap.xml Chibundu_Awandu_Resume.pdf social-card.jpg; do cp "dist/$file" "$stage/$file"; done
 printf -v rsh '%q ' ssh "${ssh_args[@]}"
 
 # Files earlier releases published that the site no longer links to. The upload never deletes
@@ -34,13 +34,24 @@ retired=(
   belveder-trading.png
   profile-avatar.png
   og-preview.svg
+  social-preview.png
   models/hand.glb
   models/go2.glb
   models/panda.glb
+  models/panda-motion.glb
+  models/manifest.json
   asset-previews/hand.webp
   asset-previews/go2.webp
+  asset-previews/board.webp
+  asset-previews/car.webp
+  asset-previews/panda.webp
+  asset-previews/server.webp
   licenses/shadow_hand.txt
   licenses/unitree_go2.txt
+  licenses/franka_emika_panda.txt
+  licenses/ibm-plex-mono-OFL.txt
+  licenses/manrope-OFL.txt
+  licenses/khronos-marks.txt
 )
 for file in "${retired[@]}"; do
   if [[ -e "$stage/$file" ]]; then
