@@ -14,7 +14,7 @@ BASE_URL=https://example.com/ npm run verify   # another deployment; skips the b
 VERIFY_SLOWDOWN=4 CASE=desktop npm run verify  # rehearse a slow machine (Chrome only)
 ```
 
-The suite (`scripts/verify-site.mjs`) serves `dist/` itself on port 4276, so build first, do not rebuild while it runs, and run one suite at a time. On macOS it drives installed Chrome with the GPU; elsewhere it uses Playwright's Chromium with software WebGL (`npx playwright install --with-deps chromium`). Screenshots of every chapter, the axe reports and `results.json` go to `test-artifacts/site/`, which Git ignores and CI keeps for a week.
+The suite (`scripts/verify-site.mjs`) serves `dist/` itself on port 4276, so build first, do not rebuild while it runs, and run one suite at a time. On macOS it drives installed Chrome with the GPU; elsewhere it uses Playwright's Chromium with software WebGL (`npx playwright install --with-deps chromium`). Screenshots of every chapter, the axe reports and `results.json` go to `test-artifacts/site/`, which Git ignores and CI keeps for a week. A sweep that finds a layout problem saves the screen and the chapter's boxes as they were at that moment (`<sweep>-<size>-<chapter>.jpg` and `.boxes.json`).
 
 A configuration reports everything it found in its chapters at once, with the step that stopped it if one did, so one run is enough to see what needs fixing.
 
@@ -91,11 +91,13 @@ It is the same engine as Safari, not the same browser: see "Not covered".
 
 ## Rehearsing a slow machine
 
-`VERIFY_SLOWDOWN=4` makes Chrome render WebGL in software and runs each page's main thread four times slower; the suite stretches its waits to match. It is slow itself: allow nine minutes for `desktop` alone. It is a rehearsal of a hosted CI runner and a mild one: GitHub's runner draws about two frames a second where the rehearsal draws nine, and `desktop` takes 39 minutes there. CI itself sets `VERIFY_PATIENCE=3`, which stretches the waits without slowing anything further.
+`VERIFY_SLOWDOWN=4` makes Chrome render WebGL in software and runs each page's main thread four times slower; the suite stretches its waits to match. It is slow itself: allow nine minutes for `desktop` alone. It is a rehearsal of a hosted CI runner and a mild one: GitHub's runner draws about two frames a second where the rehearsal draws nine, and `desktop` takes 24 to 45 minutes there. CI itself sets `VERIFY_PATIENCE=3`, which stretches the waits without slowing anything further.
 
 ## In CI
 
 The workflow (`.github/workflows/deploy.yml`) checks formatting and builds once, then runs the suite on that build in seven parts, each a job of its own: `desktop`, `devices` (the six other screens), `settings` (reduced motion, forced colours, no WebGL, no JavaScript and the rationed frame rate) and the four sweeps. A hosted runner has no GPU, so Chromium draws the scene in software there, and everything that waits on a frame slows down with it. As one job the suite would need over two hours.
+
+Runners are not equally fast, and each job gets its own. In the four runs of 29 December `desktop` took 24 minutes twice, 39 once and 45 once, and a `phone-sizes` job that took 10 and 12 minutes in two runs was still going after 16 in a third. So every wait in the suite is stretched by `VERIFY_PATIENCE`, which the workflow sets to 3, and that includes the limit on a single tap or click (otherwise Playwright's own 30 seconds). An error in a sweep names the window size and the chapter it happened at.
 
 The parts are named in the suite's own table of configurations (`part:`); a configuration that names none is a part by itself. The workflow asks the suite for the list (`node scripts/verify-site.mjs --parts`) and starts a job for each, so a new configuration is tested in CI without the workflow changing. `PART=devices npm run verify` runs one part here.
 
@@ -134,7 +136,32 @@ The jobs are pinned to `ubuntu-24.04`. Playwright installs its browser only on t
 - The link-preview image was retaken after these runs. The rebuilt `dist/` was compared with the one that was run: every other file is byte-identical.
 - Deployed to chibunduawandu.com the same day, from commit `70a4a41`. Every file of the build was then fetched from the live address: 26 of 27 are byte-identical, and the link-preview image is the same 1200 × 630 picture recompressed by the host's CDN (114 kB). Files only the old site had return 404.
 - Against the live address (`BASE_URL`, with `WARMUP_BROWSER=1`), `desktop` and `phone` passed in Chrome (131 s, 82 s) and in WebKit (123 s, 77 s). The other configurations were not run there.
-- In CI the suite first ran on 29 December, as one job on GitHub's `ubuntu-24.04` runner (the Chromium that Playwright 1.60 installs, software WebGL, `VERIFY_PATIENCE=3`), and was cancelled at the job's 90-minute limit. The twelve configurations it reached all passed: desktop in 2340 s, laptop 342 s, tablet 303 s, tablet-landscape 257 s, phone 480 s, small-phone 153 s, landscape-phone 208 s, reduced-motion 277 s, forced-colors 187 s, no-webgl 16 s, no-javascript 0 s and frame-rate 107 s, its second half skipped because all 20 frames it sampled came off the beat. The four sweeps were not reached. The suite was then split into parts (see "In CI").
+- On GitHub the suite ran four times on 29 December, on `ubuntu-24.04` runners with the Chromium 148 that Playwright 1.60 installs, software WebGL and `VERIFY_PATIENCE=3`:
+  - As one job (`9cbcc2a`) it was cancelled at the job's 90-minute limit. The twelve configurations it reached all passed: desktop in 2340 s, laptop 342 s, tablet 303 s, tablet-landscape 257 s, phone 480 s, small-phone 153 s, landscape-phone 208 s, reduced-motion 277 s, forced-colors 187 s, no-webgl 16 s, no-javascript 0 s and frame-rate 107 s. The four sweeps were not reached, so the suite was split into parts (see "In CI").
+  - In parts (`cac2475`) fifteen configurations passed and `phone-sizes` failed 16 minutes in, on a slow runner (item 10 below).
+  - The run on `main` after the merge (`46391d6`) passed all sixteen, and so did the run on `a3b016f`, which carries the fix for item 10. Each took 26 minutes, and neither published anything: the deploy job is skipped while `HOSTINGER_DEPLOY_ENABLED` is unset.
+  - In all four `frame-rate` skipped its second half, as it reports when a machine cannot be given an even thirty: every frame it sampled on a runner came off the beat.
+
+The three runs in parts, in seconds:
+
+| Configuration      | `cac2475`        | `main` (`46391d6`) | `a3b016f` |
+| ------------------ | ---------------- | ------------------ | --------- |
+| desktop            | 2696             | 1437               | 1452      |
+| laptop             | 235              | 278                | 212       |
+| tablet             | 207              | 249                | 188       |
+| tablet-landscape   | 172              | 207                | 166       |
+| phone              | 311              | 380                | 283       |
+| small-phone        | 115              | 131                | 107       |
+| landscape-phone    | 147              | 171                | 133       |
+| reduced-motion     | 177              | 215                | 179       |
+| forced-colors      | 132              | 155                | 131       |
+| no-webgl           | 15               | 15                 | 15        |
+| no-javascript      | 0                | 0                  | 0         |
+| frame-rate         | 88               | 92                 | 85        |
+| window-sizes       | 671              | 780                | 786       |
+| window-sizes-still | 546              | 774                | 569       |
+| phone-sizes        | failed after 989 | 694                | 623       |
+| phone-sizes-still  | 588              | 966                | 956       |
 
 What the runs behind this build caught, all since fixed:
 
@@ -147,6 +174,9 @@ What the runs behind this build caught, all since fixed:
 7. In WebKit the car model was downloaded twice: the preload hint that Chrome matches to the loader's request was not matched there. The first script now starts one download and the scene reads it; the suite fails on a second request.
 8. In WebKit, closing the credits left keyboard focus on the page, because Safari does not focus a button that is clicked. The page now hands focus back itself.
 9. On the slowed machine the click on an alert marker missed every time. This one was the suite's fault, not the page's: the camera leans toward the pointer, the suite's pointer jumped across the scene at the start of each row, and a far-off marker that slid under it during the lean was gone before a slow machine could click. The sweep now runs back and forth and clicks only what is still under the pointer once the camera has settled.
+10. On GitHub the one `phone-sizes` job that landed on a slow runner stopped at a tap that took more than 30 seconds, 16 minutes into the sweep, where the screens are largest and a frame takes longest to draw. The suite's fault again: that was Playwright's own limit for a single action, the one wait `VERIFY_PATIENCE` did not stretch. It does now, and an error in a sweep says which size and chapter it came from, which this one did not.
+
+One finding from that job is not explained. Earlier in the same sweep the Perception sheet was reported as hiding 3 px as it arrived at 390 × 844, where it is about 410 px tall under a limit of 780. It has not happened again: not in the two runs on GitHub since, and not here with the sweep slowed to a runner's pace, in Chrome and in the Chromium version the runner uses. The finding now states its numbers (what the box holds, its limit, the window, how far the chapter has faded in, and the part that reaches lowest) and the sweep saves the chapter's boxes with it, so a second occurrence will say what overflowed.
 
 Two more were found by looking, not by the suite, in contact sheets of the opening shot taken over 36 seconds: every twenty seconds or so someone crossed the road right past the camera and filled the frame, and the road's fine grain glittered. Nobody steps out unprompted during the opening shot now, a figure the camera comes right up to dissolves, and the road's highlights are filtered where its grain is smaller than a pixel.
 
