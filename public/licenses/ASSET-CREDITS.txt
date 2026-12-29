@@ -1,22 +1,31 @@
-THE SYSTEMS COLLECTION - ASSET CREDITS
+CHIBUNDU AWANDU - PORTFOLIO - ASSET CREDITS
 
-CarConcept model and textures:
+The world on this site is generated in code: the street, buildings, people, gateway,
+server hall, order-book skyline, sky and road are all procedural. One model and two
+typefaces come from other people, and are credited here.
+
+CAR
+"CarConcept" model and textures.
 Copyright 2024 Darmstadt Graphics Group GmbH. Eric Chadwick.
-CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept
-Modifications: geometry compression, texture resizing/WebP conversion, runtime assembly grouping, approximate transparent glass, presentation lighting, and exploded offsets.
-Khronos logo (2015) and 3D Commerce logo (2017): Khronos Group.
-See khronos-marks.txt. No manufacturer or Khronos endorsement is implied.
+Licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+(full text alongside this file, CC-BY-4.0.txt)
+Source: https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept
+Changes made for this site: the Khronos and 3D Commerce logos, the number plate, the
+cabin, the engine and the two alternative paint schemes were removed; textures were
+resized and converted to WebP; geometry was Meshopt-compressed; the body is repainted
+and the glass darkened at run time. No manufacturer or Khronos endorsement is implied.
 
-Franka Emika Panda: Franka Emika, via MuJoCo Menagerie. Apache 2.0.
-https://github.com/google-deepmind/mujoco_menagerie/tree/main/franka_emika_panda
-Robot modifications: collision mesh omission, Y-up GLB conversion, approximate PBR materials, Meshopt compression, and a pre-computed pick-and-place motion. Preview resized and compressed.
-The full original license is included alongside this file.
+TYPE
+Archivo. Copyright 2020 The Archivo Project Authors.
+SIL Open Font License 1.1 (archivo-OFL.txt).
+JetBrains Mono. Copyright 2020 The JetBrains Mono Project Authors.
+SIL Open Font License 1.1 (jetbrains-mono-OFL.txt).
 
-Server Rack preview: Shalmon. CC BY 4.0.
-https://sketchfab.com/3d-models/server-rack-c144d837358d446998c7b63cd1bdf825
-MotherBoard 3d Model preview: ARComputerFundamentals. CC BY 4.0.
-https://sketchfab.com/3d-models/mother-board-3d-model-99a5f94e130a41c48590d59877f08663
-Preview modifications: resizing and WebP compression. These are preview images only, not redistributed model archives.
+SOFTWARE
+three.js, React, React Three Fiber, drei, postprocessing and Lucide icons, each under
+its own MIT or ISC licence.
 
-Manrope and IBM Plex Mono: SIL Open Font License. See included font license files.
+DATA
+The Vigil station reads public/vigil/quickstart.json, a byte-for-byte copy of the
+example report in https://github.com/ChibunduAwandu/vigil (docs/examples). The market
+in it is simulated.

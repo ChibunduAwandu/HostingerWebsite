@@ -1,4 +1,4 @@
 dist/
 test-artifacts/
-# Hashed by the page and by scripts/verify-vigil.mjs: it must stay byte for byte as published.
+# Hashed by the page and by scripts/verify-site.mjs: it must stay byte for byte as published.
 public/vigil/quickstart.json

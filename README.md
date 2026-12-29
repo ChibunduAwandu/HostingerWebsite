@@ -1,73 +1,77 @@
 # Chibundu Awandu / Engineering Portfolio
 
-Chibundu Awandu's interactive engineering portfolio. A featured Apple case study explains his backend, AI agent tooling, and platform delivery work. It is followed by Vigil, a trade-surveillance project whose published example report the page replays and verifies in the browser, then the personal Perceive / Process / Act laboratory and a component explorer for one concept vehicle. Career evidence is explicitly separated from conceptual diagrams and third-party asset authorship.
+Chibundu Awandu's portfolio, built as one continuous 3D world. Scrolling drives a camera along a road through four stations, each a running picture of a system he has worked on, and each one answers back.
 
-## Experience
+| Station          | Work                                  | What you can do                                                                                                                                               |
+| ---------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 01 Perception    | EcoCAR EV Challenge, 2022–2023        | Ride behind a car on a night street, switch on what it sees (boxes, track numbers, a bird's-eye view), and send someone across the road to watch it give way. |
+| 02 Production AI | Apple, 2024–present                   | Send a request as an application or as an AI agent and watch both reach the same workflow; migrate four services to a new identity.                           |
+| 03 Resilience    | Splunk and Apple                      | Switch a server off and watch its requests move to the neighbours; run a fix across 48 servers, then run it again and see it change nothing.                  |
+| 04 Markets       | Vigil, personal project, 2023–present | Walk a recorded match as a street of order-book depth, open any of 66 real alerts, and check its Merkle proof in the browser. Edit the alert and it fails.    |
 
-- Explore the Apple case study: trace one case workflow from a REST request or an AI agent's tool call, compare response logic before and after it was unified for three applications, and step an identity migration across four services. Outcomes come from the supplied 2026 resume; the diagrams are not internal Apple architecture. See [Apple experience notes](docs/APPLE_EXPERIENCE.md).
-- Replay a real Vigil run: 66 alerts across ten controls on a simulated market, each with its evidence and the public rules it is modelled on. The browser recomputes the report's SHA-256 fingerprint, its Merkle root, and each alert's inclusion proof, and shows all three fail when one word of a copy is changed. See [Vigil section notes](docs/VIGIL.md).
-- Follow the signal through three camera-linked stages, or explore each chapter manually. Drag a perception obstacle, interrupt simulated workers, and scrub a source-rigged pick/place cycle.
-- Inspect, explode, isolate, hide, and search the 15 source-mesh assemblies of one concept vehicle.
-- Orbit, zoom, switch viewing angles, and choose daylight or studio lighting. Scrolling over the 3D stage moves the page; zoom with the buttons, a pinch, or Ctrl/Command + scroll.
-- Locally hosted assets/fonts, Meshopt geometry, WebP textures, demand rendering, and capped DPR. 3D code and models are requested only once the visitor scrolls near them.
-- Employer-first introduction and experience links, a responsive 3D lab, keyboard controls, reduced motion, failed-model recovery, WebGL and no-JavaScript fallbacks.
-- Resume-backed Apple, Splunk, and EcoCar experience; interactive illustrative failover sandbox.
-- Server rack and motherboard are credited preview images, not interactive geometry. Their Sketchfab archives require a signed-in download before conversion can proceed.
+A résumé link stays on screen throughout, and the last chapter is contact.
 
-These are public visual assets, not Chibundu's hardware designs or a complete disassembly guide. No passport/headshot is used. See [model notes](docs/MODEL_NOTES.md) and [asset research](docs/ASSET_RESEARCH.md).
+## What is real and what is illustration
+
+The street, the gateway and the server hall are simulations written for this page. They show the shape of the work and contain no employer data; the gateway in particular shows no Apple systems. The figures quoted in the text are the ones in the 2026 résumé.
+
+The Vigil station is the exception. `public/vigil/quickstart.json` is a byte-for-byte copy of the example report in the [Vigil repository](https://github.com/ChibunduAwandu/vigil), and the proof is computed in the visitor's browser with WebCrypto. See [the Vigil notes](docs/VIGIL.md).
+
+The same statements are in the site's Credits panel, with the asset credits.
+
+## How it is built
+
+Vite, React 18, TypeScript, three.js through React Three Fiber, and `postprocessing` for bloom, grain and tone mapping.
+
+- **One canvas behind the page.** `src/world/World.tsx` is a fixed full-screen canvas. The page over it is ordinary HTML: tall chapters whose words stay pinned while the camera moves (`src/ui/Chapter.tsx`). Scrolling is native; nothing hijacks the wheel.
+- **The camera** (`src/world/CameraRig.tsx`) reads the scroll position as a chapter number and flies between hand-set shots. On an upright screen it stands further back and the words move to a sheet under the scene.
+- **Layouts.** Three, chosen by the window's shape rather than by device: wide and tall shows everything; a laptop-sized window draws the type in and folds each station's note behind a button; an upright screen (or a very short window) folds the paragraph too. The rules are in `src/styles/site.css`, and the camera switches at the same 6:5 aspect ratio.
+- **Stations** live in `src/stations/<name>/`. Each has a state file with no drawing in it (the simulation), a scene file that draws that state, and a panel with the words, buttons and read-outs. Every 3D interaction has a matching button, so nothing needs a mouse.
+- **Shared kit** in `src/world/`: a fixed pool of lights that the nearest station drives (`lights.tsx`), one planar mirror for every wet floor (`Mirror.tsx`), sky, fog and dust (`Atmosphere.tsx`), the lit road between stations (`Route.tsx`), and HTML captions pinned to points in the scene (`labels.ts`).
+- **Quality tiers** (`src/world/quality.ts`): three levels of pixel ratio, anti-aliasing, particles and reflections. Phones and tablets start in the middle (at the bottom if they report little memory), and any device steps down if it cannot keep up. A screen that is simply held to an even thirty frames a second, as a phone in a low-power mode is, keeps the scene it has.
+- **Fallbacks.** Reduced motion or the Pause button stops world time and cuts the camera between fixed views. Without WebGL the page keeps its words, links and the Vigil proof. Without JavaScript `index.html` carries a plain summary.
+- **Loading.** The first script is about 65 kB compressed and shows the page; three.js, the scene and the car load beside it (the first script starts the car's download itself, once, and the scene's loader reads that same download). A first visit downloads about 2.8 MB, most of it the car. If the car cannot be had, the page carries on without the scene. Everything is served from the site itself: no CDN, no analytics, no third-party requests.
+
+Everything in the world is generated in code except the car.
 
 ## Development
 
-Requires Node 22.18+ (tested with Node 26) and npm. The lab test imports TypeScript using Node's built-in type stripping.
+Requires Node 22.18+ (tested with Node 26) and npm.
 
 ```sh
 npm ci
 npm run dev -- --host 127.0.0.1 --port 4175
 npm run build
-npm run verify:layout
-npm run verify:lab
-npm run verify:a11y
-npm run verify:apple
-npm run verify:vigil
+npm run verify
 ```
 
-Each suite starts its own production preview of `dist/`, so build first and run them one at a time. Use `BASE_URL=https://example.com/ npm run verify:layout` for another target. Put `VERIFY_SLOWDOWN=4` in front of any of them to rehearse a slow machine: WebGL is rendered in software and each page's main thread runs four times slower, which is where waits that only hold on a fast computer, and motion that depends on the frame rate, fail first. On macOS they use installed Chrome; elsewhere run `npx playwright install --with-deps chromium`. Screenshots and JSON results go to ignored folders under `test-artifacts/`.
+`npm run verify` is the browser suite. It serves `dist/` itself, so build first. It drives the site through sixteen configurations: twelve devices and settings (desktop, laptop, tablet upright and on its side, phone, small phone, phone on its side, reduced motion, forced colours, no WebGL, no JavaScript, and a rationed frame rate) and four sweeps that resize one page through thirty common window and phone sizes, with motion on and off. It checks that the scene renders and travels, that each chapter fits its screen folded and unfolded, that every control does what it says, that a finger dragged over the scene scrolls the page, that the Vigil proof matches one worked out independently in Node, that a struggling device is given a lighter scene, and that the page passes axe's WCAG A/AA rules. `CASE=phone npm run verify` runs one configuration; `BASE_URL=https://example.com/ npm run verify` tests another deployment. Screenshots and reports go to `test-artifacts/site/`, which Git ignores. Details and the latest results are in [the verification notes](docs/VERIFICATION.md).
 
-The layout suite uses port 4276; `TEST_CASE=mobile` runs one configuration. The ten configurations cover desktop, laptop, tablet, mobile, small mobile, landscape, reduced motion, unavailable WebGL, a failed model request, and disabled JavaScript. All 15 selectable assemblies are exercised on desktop. It also checks that scrolling passes through the 3D stage, that a view change glides and comes to rest, that the parts ease apart instead of being placed, and that auto-rotation carries on after a view preset. Results are in `test-artifacts/collection/`. Browser emulation is not a claim of physical-device testing or a measured 60 FPS guarantee.
+On macOS the suite uses installed Chrome; elsewhere run `npx playwright install --with-deps chromium`. `VERIFY_BROWSER=webkit npm run verify` runs the same suite in Playwright's build of Safari's engine (`npx playwright install webkit` first), with its artefacts in `test-artifacts/site-webkit/`. `VERIFY_BROWSER=firefox` is accepted too but has not yet completed a run. `VERIFY_SLOWDOWN=4` rehearses a slow machine in Chrome (software WebGL, main thread four times slower).
 
-The lab suite uses port 4277 and covers nine configurations. `CASE=mobile npm run verify:lab` selects one. Screenshots and results are in `test-artifacts/motion/`. It checks that no 3D code or model is requested before the lab is scrolled near, then camera-linked navigation, direct 3D dragging, rendered changes, failover/recovery, robot scrubbing/replay, the guided sequence, and inspector round trips. See [experience notes](docs/INTELLIGENCE_IN_MOTION.md).
+Code is formatted with Prettier's defaults: `npm run format`.
 
-The accessibility suite uses port 4278, with seven viewport/preference configurations and eight state scans each. It covers contrast, keyboard focus, 320 px reflow, text enlargement/spacing, selected-hover states, forced colors, and control sizing. Reports retain checks requiring manual review. See [design and accessibility decisions](docs/DESIGN_ACCESSIBILITY.md); these checks are not a WCAG certification.
+## Assets
 
-The Apple suite uses port 4279. Nine configurations exercise the three case-study interactions, keyboard tabs, state/reset behavior, reflow, enlarged text, reduced motion, forced colors, and operation without WebGL. Five axe scans per configuration focus on the featured section; the separate accessibility suite still audits the whole page. `CASE=mobile npm run verify:apple` selects one configuration. Screenshots and reports go to `test-artifacts/apple/` and are retained by CI.
-
-The Vigil suite uses port 4280 and nine configurations; `CASE=mobile npm run verify:vigil` selects one. It downloads the served report itself, checks its SHA-256 against the fingerprint published in the Vigil repository, and compares every headline figure, control lane, alert, and trader row on the page with it. It then steps and filters alerts, makes the page's one-word edit independently and compares the resulting hash, restores the original, drives the time slider and the replay, and runs four section-scoped axe scans per configuration. A ninth configuration blocks the report and checks the section fails politely. Results are in `test-artifacts/vigil/`.
-
-## Asset Pipeline
-
-The optimized GLBs are included, so a normal build does not require Python, MuJoCo, network downloads, or source conversions.
+The built car model is committed, so a normal build needs no downloads.
 
 ```sh
-node scripts/fetch-assets.mjs
-python3 -m venv test-artifacts/asset-venv
-test-artifacts/asset-venv/bin/python -m pip install -r scripts/asset-requirements.txt
-node scripts/prepare-assets.mjs
-test-artifacts/asset-venv/bin/python scripts/build-panda-motion.py
-node scripts/prepare-panda-motion.mjs
+npm run assets   # fetch the pinned source, then rebuild public/models/car.glb
+npm run social   # retake public/social-card.jpg from the built site
 ```
 
-Upstream revisions are pinned. `public/models/manifest.json` records optimized file hashes and source node names. Full original license texts are in `public/licenses/`; conversion and grouping details are in model notes. Runtime never loads textures, fonts, decoders, or models from third-party CDNs.
+The car is the Khronos glTF sample "CarConcept" (© 2024 Darmstadt Graphics Group GmbH, Eric Chadwick, CC BY 4.0). `scripts/prepare-assets.mjs` removes the Khronos and 3D Commerce logos, the number plate, the cabin, the engine and the alternative paint schemes, resizes textures to WebP and compresses the geometry, and fails if a logo texture is still in the file. Type is Archivo and JetBrains Mono (SIL Open Font License), installed from npm and served locally. Full credits and licence texts are in `public/licenses/`.
 
-`public/vigil/quickstart.json` is a byte-for-byte copy of `docs/examples/quickstart.json` from the [Vigil repository](https://github.com/ChibunduAwandu/vigil). The page checks its SHA-256 against the published fingerprint, so the file must never be reformatted; `.prettierignore` and `.gitattributes` keep tools away from it, and the Vigil suite fails if a single byte differs.
+`public/vigil/quickstart.json` must never be reformatted: the page hashes each alert's bytes exactly as they are in the file, so a reformatted copy would fail every proof, and the suite checks the file's SHA-256 against the fingerprint published in the Vigil repository. `.prettierignore` and `.gitattributes` keep tools away from it.
 
 ## Publishing
 
-Production: [chibunduawandu.com](https://chibunduawandu.com). Keep the current hostname and SSL configuration.
+Production: [chibunduawandu.com](https://chibunduawandu.com), on Hostinger. Keep the current hostname and SSL configuration. Pushing to `main` does not publish.
 
-The December 28, 2026 release was published with the [Hostinger CLI](https://github.com/hostinger/api-cli): `npm run build`, then `hostinger up dist --domain chibunduawandu.com --dry-run` to see the plan, and the same command with `--yes` in place of `--dry-run` to deploy. It replaces the whole document root with the contents of `dist/`: files from earlier releases are removed, and anything on the server that is not in `dist/` is lost, so list the server's files first. Hostinger keeps weekly file backups of the account. The CLI records the target in `.hostinger/site.json`, which Git ignores because it names the hosting account.
+With the [Hostinger CLI](https://github.com/hostinger/api-cli): `npm run build`, then `hostinger up dist --domain chibunduawandu.com --dry-run` to see the plan, and the same command with `--yes` in place of `--dry-run` to deploy. It replaces the whole document root with the contents of `dist/`: anything on the server that is not in `dist/` is lost, so list the server's files first. Hostinger keeps weekly file backups of the account. The CLI records the target in `.hostinger/site.json`, which Git ignores because it names the hosting account.
 
-The repository's own script deploys over SSH instead. `scripts/deploy-hostinger.sh` requires `HOSTINGER_HOST`, `HOSTINGER_PORT`, `HOSTINGER_USER`, `HOSTINGER_PATH`, and optionally `HOSTINGER_KEY`. It checks the existing SSH known-hosts entry, backs up the site outside the document root, uploads only release files, retains old hashed assets, and atomically replaces `index.html` last. It then removes a short, fixed list of files that earlier releases shipped and this one no longer uses; the list is the `retired` array in the script, the script refuses to run if the release itself contains one of them, and `DEPLOY_DRY_RUN=1` names the ones present on the server without touching anything. No `rsync --delete`, DNS changes, or certificate changes are used. Restore the backup's index and overwritten or removed public files for rollback.
+The repository's own script deploys over SSH instead. `scripts/deploy-hostinger.sh` requires `HOSTINGER_HOST`, `HOSTINGER_PORT`, `HOSTINGER_USER`, `HOSTINGER_PATH`, and optionally `HOSTINGER_KEY`. It checks the existing SSH known-hosts entry, backs up the site outside the document root, uploads only release files, retains old hashed assets, and atomically replaces `index.html` last. It then removes a fixed list of files that earlier releases shipped and this one no longer uses; the list is the `retired` array in the script, the script refuses to run if the release itself contains one of them, and `DEPLOY_DRY_RUN=1` names the ones present on the server without touching anything. No `rsync --delete`, DNS changes, or certificate changes are used.
 
-The GitHub workflow builds and verifies each main push, and can be started on any branch with `gh workflow run deploy.yml --ref <branch>`. It runs all five suites even when one fails, so a single run reports on each; any failure fails the job and withholds the build from publishing. Automatic deployment is opt-in via repository variable `HOSTINGER_DEPLOY_ENABLED=true` and secrets `HOSTINGER_SSH_KEY`, `HOSTINGER_KNOWN_HOSTS`, `HOSTINGER_HOST`, `HOSTINGER_PORT`, `HOSTINGER_USER`, `HOSTINGER_PATH`. Verify the host key out of band; never commit credentials. With no secrets configured, CI tests run but deployment is skipped.
+The GitHub workflow checks formatting, builds, and runs the suite on each push to `main`, and can be started on any branch with `gh workflow run deploy.yml --ref <branch>`. Automatic deployment is opt-in via repository variable `HOSTINGER_DEPLOY_ENABLED=true` and secrets `HOSTINGER_SSH_KEY`, `HOSTINGER_KNOWN_HOSTS`, `HOSTINGER_HOST`, `HOSTINGER_PORT`, `HOSTINGER_USER`, `HOSTINGER_PATH`. Verify the host key out of band; never commit credentials. With no secrets configured, CI tests run but deployment is skipped.
 
-The contact CTA opens an email composer; it does not fabricate a sent-message state. The first version's `contact.php` endpoint is no longer shipped and is on the retired list. The resume PDF is the supplied 2026 file, copied unchanged.
+The contact button opens an email composer; nothing is sent from the page. The résumé PDF is the supplied 2026 file, copied unchanged.

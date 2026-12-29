@@ -1,6 +1,17 @@
-import { chromium } from "playwright";
+import { chromium, firefox, webkit } from "playwright";
 
-/** Visible text rendered below the 12px floor set in docs/DESIGN_ACCESSIBILITY.md. */
+/**
+ * VERIFY_BROWSER=webkit runs a suite in Safari's engine, VERIFY_BROWSER=firefox in Firefox's
+ * (`npx playwright install webkit firefox` first). The default is Chrome.
+ */
+export const engineName = process.env.VERIFY_BROWSER || "chromium";
+const engine = { chromium, firefox, webkit }[engineName];
+if (!engine)
+  throw new Error(
+    `VERIFY_BROWSER must be chromium, webkit or firefox, not "${engineName}"`,
+  );
+
+/** Visible text rendered below the site's 12px floor. */
 export function textBelowFloor(page, floor = 12) {
   return page.evaluate((floor) => {
     const found = [];
@@ -60,12 +71,19 @@ function slowEveryPage(browser) {
 }
 
 export async function launchVerificationBrowser(options) {
+  if (engineName !== "chromium") {
+    if (slowdown > 1)
+      throw new Error("VERIFY_SLOWDOWN needs Chrome: it is not offered here.");
+    console.log(`Running in ${engineName} instead of Chrome.`);
+    // The path and switches the caller passes are Chrome's.
+    options = { headless: options.headless };
+  }
   if (slowdown > 1)
     console.log(
       `Rehearsing a slow machine: software WebGL, main thread ${slowdown}x slower.`,
     );
   // Own a separate process so test teardown never waits on Chrome's GUI shutdown.
-  const server = await chromium.launchServer({
+  const server = await engine.launchServer({
     ...options,
     host: "127.0.0.1",
     args: [
@@ -86,7 +104,7 @@ export async function launchVerificationBrowser(options) {
     await server.kill();
   };
   try {
-    const browser = await chromium.connect(server.wsEndpoint());
+    const browser = await engine.connect(server.wsEndpoint());
     if (slowdown > 1) slowEveryPage(browser);
     return { browser, close };
   } catch (error) {

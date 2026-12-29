@@ -15,8 +15,8 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    # Five browser suites on a runner that renders WebGL in software. Each suite has its own
-    # timeouts, so this limit only guards against a runner that stops responding.
+    # One browser suite, sixteen configurations, on a runner that renders WebGL in software. The
+    # suite has its own timeouts, so this limit only guards against a runner that stops responding.
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
@@ -26,29 +26,19 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - id: build
-        run: npm run build
-      # Every suite runs even when an earlier one fails, so one run reports on all five. A
-      # failed suite still fails the job, and the build is then not offered for publishing.
-      - run: npm run verify:layout
-      - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: npm run verify:lab
-      - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: npm run verify:a11y
-      - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: npm run verify:apple
-      - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: npm run verify:vigil
+      - run: npx prettier --check .
+      - run: npm run build
+      # Every configuration runs even when an earlier one fails, so one run reports on all
+      # of them. Any failure fails the job, and the build is then not offered for publishing.
+      # The runner has no GPU: waits are stretched for software-rendered WebGL.
+      - run: npm run verify
+        env:
+          VERIFY_PATIENCE: 3
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: browser-verification
-          path: |
-            test-artifacts/collection/
-            test-artifacts/motion/
-            test-artifacts/accessibility/
-            test-artifacts/apple/
-            test-artifacts/vigil/
+          path: test-artifacts/site/
           retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
