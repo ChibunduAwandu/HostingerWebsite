@@ -17,6 +17,8 @@ The suite (`scripts/verify-site.mjs`) serves `dist/` itself on port 4276, so bui
 
 A configuration reports everything it found in its chapters at once, with the step that stopped it if one did, so one run is enough to see what needs fixing.
 
+Against a live host that puts a browser check in front of a first automated visit, as Hostinger's CDN does, add `WARMUP_BROWSER=1`: each configuration then opens the page once and waits eight seconds before it starts judging.
+
 ## What is checked
 
 **Before any browser opens**
@@ -121,7 +123,9 @@ It is the same engine as Safari, not the same browser: see "Not covered".
 - Slowed machine (`VERIFY_SLOWDOWN=4`, where the page draws about nine frames a second and settles on its lightest scene): desktop passed in 524 s and phone in 181 s. `frame-rate` passed in 116 s with its second half skipped, as it reports when a machine cannot be given an even thirty.
 - After the full runs the suite's way of clicking in the scene was changed (item 9 below). Only `desktop` clicks in the scene, so it was run again with the change: Chrome 127 s, WebKit 115 s and the slowed machine above, all passing. The table shows the full runs.
 - The link-preview image was retaken after these runs. The rebuilt `dist/` was compared with the one that was run: every other file is byte-identical.
-- This build has not been deployed, and the suite has not yet run in CI.
+- Deployed to chibunduawandu.com the same day, from commit `70a4a41`. Every file of the build was then fetched from the live address: 26 of 27 are byte-identical, and the link-preview image is the same 1200 × 630 picture recompressed by the host's CDN (114 kB). Files only the old site had return 404.
+- Against the live address (`BASE_URL`, with `WARMUP_BROWSER=1`), `desktop` and `phone` passed in Chrome (131 s, 82 s) and in WebKit (123 s, 77 s). The other configurations were not run there.
+- The suite has not yet run in CI, and at present it cannot: the workflow's browser-install step fails on GitHub's `ubuntu-latest` image, now Ubuntu 26.04, which Playwright 1.60 does not support. Pinning the job to `ubuntu-24.04` or updating Playwright should clear that; neither has been tried.
 
 What the runs behind this build caught, all since fixed:
 
