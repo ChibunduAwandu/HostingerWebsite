@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { spawn } from "node:child_process";
-import { launchVerificationBrowser } from "./verification-browser.mjs";
+import {
+  launchVerificationBrowser,
+  textBelowFloor,
+} from "./verification-browser.mjs";
 import { createHash } from "node:crypto";
 import { PerspectiveCamera, Vector3 } from "three";
 import {
@@ -68,6 +71,17 @@ const { browser, close: closeBrowser } = await launchVerificationBrowser({
 });
 const results = [];
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
+// The guided sequence and the robot cycle are paced by timers, which a slow machine
+// stretches. These waits assert that each step is reached, not how quickly.
+const SEQUENCE = { timeout: 60000 };
+// A change of input reaches the picture a frame or more later, and a frame can take a while.
+async function stageChanges(stage, reference, message) {
+  for (let tries = 0; tries < 40; tries++) {
+    if (hash(await stage.screenshot()) !== reference) return;
+    await stage.page().waitForTimeout(250);
+  }
+  assert.fail(message);
+}
 async function geometry(page) {
   const errors = await page.evaluate(() => {
     const issues = [];
@@ -164,6 +178,20 @@ try {
     await page.getByRole("heading", { level: 1, name: /Chibundu/ }).waitFor();
     const stage = page.getByTestId("lab-stage");
     const fallback = ["fallback", "asset-error"].includes(name);
+    // The lab is several screens down. Its 3D code and models are about 3 MB and must wait
+    // until the visitor scrolls near it.
+    assert(
+      !requests.some((r) =>
+        /three-core|LaboratoryWorld|Lightformer|\/models\//.test(r),
+      ),
+      "The lab's 3D was downloaded before the visitor scrolled near it",
+    );
+    assert.equal(
+      await page.locator(".lab-viewport canvas").count(),
+      0,
+      "The lab's 3D was mounted before the visitor scrolled near it",
+    );
+    await stage.scrollIntoViewIfNeeded();
     await page
       .locator(
         fallback
@@ -178,6 +206,11 @@ try {
       "Inactive robot eagerly loaded",
     );
     await geometry(page);
+    assert.deepEqual(
+      await textBelowFloor(page),
+      [],
+      `${name}: text under 12px in the Perceive chapter`,
+    );
     await page.screenshot({ path: `${out}/${name}-entry.png`, fullPage: true });
     await stage.scrollIntoViewIfNeeded();
     if (!fallback && name !== "reduced")
@@ -190,11 +223,7 @@ try {
     await page.waitForTimeout(150);
     assert.equal(await stage.getAttribute("data-surface"), "scan");
     if (!fallback)
-      assert.notEqual(
-        hash(await stage.screenshot()),
-        material,
-        "Machine view has no visual effect",
-      );
+      await stageChanges(stage, material, "Machine view has no visual effect");
     const obstacle = page.getByRole("slider", { name: "Obstacle position" });
     await obstacle.focus();
     await obstacle.press("Home");
@@ -255,22 +284,21 @@ try {
     await page.getByRole("button", { name: "Disable lab worker 2" }).click();
     await page.waitForTimeout(1800);
     await geometry(page);
+    assert.deepEqual(
+      await textBelowFloor(page),
+      [],
+      `${name}: text under 12px in the Process chapter`,
+    );
     if (name === "desktop") {
       await page
         .getByRole("button", { name: "Follow the signal", exact: true })
         .click();
-      await page
-        .locator('.motion-lab[data-chapter="1"]')
-        .waitFor({ timeout: 12000 });
+      await page.locator('.motion-lab[data-chapter="1"]').waitFor(SEQUENCE);
       await page
         .getByRole("button", { name: "Recover lab worker 2" })
-        .waitFor({ timeout: 5000 });
-      await page
-        .locator('.motion-lab[data-chapter="2"]')
-        .waitFor({ timeout: 12000 });
-      await page
-        .getByText("Cycle complete", { exact: true })
-        .waitFor({ timeout: 16000 });
+        .waitFor(SEQUENCE);
+      await page.locator('.motion-lab[data-chapter="2"]').waitFor(SEQUENCE);
+      await page.getByText("Cycle complete", { exact: true }).waitFor(SEQUENCE);
       assert.equal(
         await page.locator(".motion-lab").getAttribute("data-touring"),
         "false",
@@ -300,12 +328,7 @@ try {
       await timeline.focus();
       await timeline.press("Home");
       for (let i = 0; i < 100; i++) await timeline.press("ArrowRight");
-      await page.waitForTimeout(200);
-      assert.notEqual(
-        hash(await stage.screenshot()),
-        start,
-        "Panda joints did not animate",
-      );
+      await stageChanges(stage, start, "Panda joints did not animate");
       await page.getByText("Transferring", { exact: true }).waitFor();
       await stage.screenshot({ path: `${out}/${name}-act.png` });
       await timeline.press("End");
@@ -315,7 +338,7 @@ try {
         await page.getByRole("button", { name: "Run pick & place" }).click();
         await page
           .getByText("Cycle complete", { exact: true })
-          .waitFor({ timeout: 16000 });
+          .waitFor(SEQUENCE);
         await page.getByRole("button", { name: "Replay cycle" }).click();
         await page.waitForTimeout(200);
         await page.getByRole("button", { name: "Pause cycle" }).click();
@@ -328,6 +351,11 @@ try {
         );
     }
     await geometry(page);
+    assert.deepEqual(
+      await textBelowFloor(page),
+      [],
+      `${name}: text under 12px in the Act chapter`,
+    );
     if (name === "desktop" || name === "mobile" || fallback) {
       await page
         .getByRole("button", { name: "Open component explorer" })
@@ -345,9 +373,7 @@ try {
       assert((await page.locator("canvas").count()) <= 1);
       if (name === "desktop") {
         await page.getByRole("link", { name: "My work" }).click();
-        await page
-          .getByRole("link", { name: "Step inside the collection" })
-          .click();
+        await page.getByRole("link", { name: "Open the explorer" }).click();
         await page
           .locator(
             '[data-testid="exhibit-stage"][data-ready="true"][data-parts="15"]',

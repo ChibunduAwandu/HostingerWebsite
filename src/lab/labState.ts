@@ -15,7 +15,8 @@ export const chapters = [
     body: "Follow a request through the system. Take a worker offline and watch the healthy paths carry the load.",
     tag: "02 / Distributed systems",
     connection: "Apple / Splunk",
-    proof: "Streaming APIs / atomic claims / resilient infrastructure",
+    proof:
+      "Distributed processing / operational resilience / infrastructure security",
   },
   {
     name: "Act",

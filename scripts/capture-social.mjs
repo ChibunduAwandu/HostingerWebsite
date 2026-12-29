@@ -19,7 +19,7 @@ try {
   await page.goto(process.env.BASE_URL || "http://127.0.0.1:4175/", {
     waitUntil: "networkidle",
   });
-  await page.locator('[data-testid="apple-request-study"]').waitFor();
+  await page.locator('[data-testid="apple-agent-study"]').waitFor();
   await page.evaluate(() => document.fonts.ready);
   // Capture actual case-study HTML. No employer screenshots or fabricated systems.
   await page.addStyleTag({
@@ -35,7 +35,7 @@ try {
     .apple-experience figure{margin:0}.apple-request-path{padding:16px 0}
     .apple-experience figcaption{font-size:11px;line-height:1.5;margin-top:14px}
     .apple-node{padding:12px}.apple-node strong{font-size:14px}.apple-node>span{font-size:11px!important}
-    .systems-section,.engineer-section,.practice-strip,.contact-section,footer{display:none}
+    .vigil-section,.systems-section,.engineer-section,.practice-strip,.contact-section,footer{display:none}
   `,
   });
   await page.screenshot({ path: "public/social-preview.png" });

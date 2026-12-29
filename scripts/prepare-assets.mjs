@@ -19,12 +19,10 @@ const io = new NodeIO()
     "meshopt.decoder": MeshoptDecoder,
   });
 const manifest = [];
-for (const name of ["car", "hand", "go2", "panda"]) {
-  const doc = await io.read(
-    name === "car"
-      ? "test-artifacts/source-assets/car-source/CarConcept.gltf"
-      : `test-artifacts/source-assets/${name}.glb`,
-  );
+for (const [name, source] of [
+  ["car", "test-artifacts/source-assets/car-source/CarConcept.gltf"],
+]) {
+  const doc = await io.read(source);
   await doc.transform(
     dedup(),
     weld(),
@@ -51,8 +49,8 @@ for (const name of ["car", "hand", "go2", "panda"]) {
   });
   console.log(`${name}: ${(bytes.length / 1024 / 1024).toFixed(2)} MB`);
 }
-for (const name of ["car", "hand", "go2", "panda", "server", "board"]) {
-  const extension = ["hand", "go2", "panda"].includes(name) ? "png" : "jpg";
+for (const name of ["car", "panda", "server", "board"]) {
+  const extension = name === "panda" ? "png" : "jpg";
   await sharp(`test-artifacts/source-assets/${name}-preview.${extension}`)
     .resize({
       width: 1024,

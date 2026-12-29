@@ -3,7 +3,10 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { spawn } from "node:child_process";
-import { launchVerificationBrowser } from "./verification-browser.mjs";
+import {
+  launchVerificationBrowser,
+  textBelowFloor,
+} from "./verification-browser.mjs";
 import sharp from "sharp";
 
 const base = process.env.BASE_URL || "http://127.0.0.1:4276/";
@@ -66,7 +69,6 @@ async function layout(page, label) {
       ".inspector",
       ".exhibit-intro",
       ".site-header",
-      ".collection-tabs",
       ".study-links",
     ].map((selector) => ({
       selector,
@@ -136,7 +138,119 @@ async function layout(page, label) {
     `${label}: controls detached from stage`,
   );
   assert(!state.controlsOutside, `${label}: controls clipped or too small`);
+  assert.deepEqual(await textBelowFloor(page), [], `${label}: small text`);
   return state;
+}
+
+// Share of pixels that differ between two screenshots of the same element.
+async function changedShare(before, after) {
+  const [a, b] = await Promise.all(
+    [before, after].map((image) => sharp(image).removeAlpha().raw().toBuffer()),
+  );
+  if (a.length !== b.length) return 1;
+  let changed = 0;
+  for (let i = 0; i < a.length; i += 3)
+    if (
+      Math.abs(a[i] - b[i]) +
+        Math.abs(a[i + 1] - b[i + 1]) +
+        Math.abs(a[i + 2] - b[i + 2]) >
+      30
+    )
+      changed++;
+  return changed / (a.length / 3);
+}
+
+// Waits until the stage has shown the same picture for about a second, however long the
+// renderer takes to get there, and returns that picture.
+async function atRest(page, canvas) {
+  let last = await canvas.screenshot();
+  for (let matches = 0, tries = 0; tries < 60; tries++) {
+    await page.waitForTimeout(350);
+    const next = await canvas.screenshot();
+    matches = (await changedShare(last, next)) < 0.0005 ? matches + 1 : 0;
+    if (matches === 3) return next;
+    last = next;
+  }
+  throw new Error("The stage never came to rest");
+}
+
+// Scrolling must pass through the 3D stage untouched; zooming takes an explicit gesture
+// (Ctrl + wheel, pinch) or the zoom buttons.
+async function verifyStageScrolling(page, touch) {
+  const canvas = page.locator(".stage-view canvas");
+  await canvas.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    window.scrollBy({
+      top: box.top + box.height / 2 - innerHeight / 2,
+      behavior: "instant",
+    });
+  });
+  const box = await canvas.boundingBox();
+  const x = Math.round(box.x + box.width / 2);
+  const y = Math.round(box.y + box.height / 2);
+  const scrollTop = () => page.evaluate(() => window.scrollY);
+  const home = await scrollTop();
+  if (!touch) await page.mouse.move(x, y);
+  await page.waitForTimeout(300);
+  const frame = await canvas.screenshot();
+  if (touch) {
+    const client = await page.context().newCDPSession(page);
+    const send = (type, touchPoints) =>
+      client.send("Input.dispatchTouchEvent", { type, touchPoints });
+    await send("touchStart", [{ x, y: y + 70 }]);
+    for (let i = 1; i <= 35; i++) {
+      await send("touchMove", [{ x, y: y + 70 - i * 4 }]);
+      await page.waitForTimeout(10);
+    }
+    await send("touchEnd", []);
+    await page.waitForTimeout(900);
+    assert(
+      (await scrollTop()) - home > 60,
+      "A swipe on the stage did not scroll the page",
+    );
+  } else {
+    await page.mouse.wheel(0, 240);
+    await page.waitForTimeout(700);
+    assert(
+      (await scrollTop()) - home > 120,
+      "The stage swallowed a wheel scroll",
+    );
+  }
+  await page.evaluate(
+    (top) => window.scrollTo({ top, behavior: "instant" }),
+    home,
+  );
+  await page.waitForTimeout(500);
+  assert(
+    (await changedShare(frame, await canvas.screenshot())) < 0.005,
+    "Scrolling past the stage moved the model",
+  );
+  if (!touch) {
+    await page.keyboard.down("Control");
+    for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -120);
+    await page.keyboard.up("Control");
+    await page.waitForTimeout(1000);
+    assert.equal(await scrollTop(), home, "Ctrl + wheel scrolled the page");
+    assert(
+      (await changedShare(frame, await canvas.screenshot())) > 0.02,
+      "Ctrl + wheel did not zoom the model",
+    );
+    await flown(page, () =>
+      page.getByRole("button", { name: "Reset exhibit" }).click(),
+    );
+  }
+  await page.getByRole("button", { name: "Zoom in", exact: true }).click();
+  await page.waitForTimeout(350);
+  assert(
+    (await changedShare(frame, await atRest(page, canvas))) > 0.02,
+    "Zoom in did not change the rendered model",
+  );
+  await page.getByRole("button", { name: "Zoom out", exact: true }).click();
+  await page.waitForTimeout(350);
+  assert(
+    (await changedShare(frame, await atRest(page, canvas))) < 0.02,
+    "Zoom out did not return to the starting view",
+  );
 }
 
 async function ready(page, count) {
@@ -153,12 +267,106 @@ async function ready(page, count) {
   await page.waitForTimeout(1400);
 }
 
-async function exerciseModel(page, id, count, name, options) {
-  if (id !== "car")
-    await page
-      .locator(".collection-tabs button")
-      .filter({ hasText: name })
-      .click();
+// Runs an action that sends the camera to a pose and waits until it has arrived. The stage
+// counts its arrivals, so this neither guesses how long a flight takes on a slow machine nor
+// misses one that reduced motion completes within a frame.
+async function flown(page, action) {
+  const canvas = page.locator(".stage-view canvas");
+  const before = Number(await canvas.getAttribute("data-arrivals")) || 0;
+  await action();
+  await page.waitForFunction((count) => {
+    const data = document.querySelector(".stage-view canvas")?.dataset;
+    return data && Number(data.arrivals) > count && data.camera === "settled";
+  }, before);
+}
+
+// Runs an action that moves the model's parts, waits until they are at rest, and returns how
+// long the stage says the move took, in milliseconds.
+async function partsMoved(page, action) {
+  const canvas = page.locator(".stage-view canvas");
+  await canvas.evaluate((element) => delete element.dataset.partsSettledIn);
+  await action();
+  await page.locator(".stage-view canvas[data-parts-settled-in]").waitFor();
+  return Number(await canvas.getAttribute("data-parts-settled-in"));
+}
+
+// Parts must travel to their places. Started from rest, the first frame used to carry them
+// the whole way, because demand rendering counts the pause before it as that frame's length.
+async function verifyPartsEase(page) {
+  const press = (name) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await page.locator(".stage-view").scrollIntoViewIfNeeded();
+  await page.mouse.move(2, 2);
+  await page.waitForTimeout(2000);
+  const took = await partsMoved(page, () =>
+    flown(page, () => press("Explode model")),
+  );
+  assert(
+    took >= 400,
+    `The parts separated in ${took} ms; they should ease apart, not be placed`,
+  );
+  await partsMoved(page, () => flown(page, () => press("Reset exhibit")));
+}
+
+// A view change the visitor asks for must travel there, not jump, and must come to rest.
+async function verifyViewGlide(page) {
+  const press = (name) =>
+    page.getByRole("button", { name, exact: true }).click();
+  const started = Date.now();
+  await flown(page, () => press("Side"));
+  const seconds = (Date.now() - started) / 1000;
+  assert(
+    seconds > 0.6 && seconds < 8,
+    `The Side view took ${seconds.toFixed(2)} s to reach; a glide takes about one second`,
+  );
+  const stage = page.locator(".stage-view canvas");
+  const settled = await stage.screenshot();
+  await page.waitForTimeout(400);
+  assert(
+    (await changedShare(settled, await stage.screenshot())) < 0.005,
+    "The camera kept moving after reporting that it had settled",
+  );
+  // A zoom asked for in mid-flight changes the flight's course; it must still arrive, and
+  // arrive closer than the same view without the zoom.
+  await flown(page, () => press("Front"));
+  const front = await stage.screenshot();
+  await flown(page, () => press("Side"));
+  await flown(page, async () => {
+    await press("Front");
+    await page.locator('.stage-view canvas[data-camera="moving"]').waitFor();
+    await press("Zoom in");
+  });
+  await page.waitForTimeout(300);
+  assert(
+    (await changedShare(front, await stage.screenshot())) > 0.02,
+    "A zoom pressed during a view change was lost",
+  );
+  await press("Zoom out");
+  await page.waitForTimeout(350);
+  await atRest(page, stage);
+  await flown(page, () => press("Perspective"));
+}
+
+async function verifyRotationSurvivesPreset(page) {
+  const stage = page.locator(".stage-view canvas");
+  await flown(page, () =>
+    page.getByRole("button", { name: "Front", exact: true }).click(),
+  );
+  // Let any momentum left from the flight die away first, so that only a rotation that is
+  // still being driven can move the picture.
+  await page.waitForTimeout(3000);
+  const reference = await stage.screenshot();
+  // The turn per frame is fixed, so a slow renderer turns slowly. Poll for long enough that
+  // it still shows, while a rotation that has stopped fails.
+  let turned = 0;
+  for (let i = 0; i < 80 && turned <= 0.01; i++) {
+    await page.waitForTimeout(700);
+    turned = await changedShare(reference, await stage.screenshot());
+  }
+  assert(turned > 0.01, "Auto-rotation stalled after a view preset was chosen");
+}
+
+async function exerciseModel(page, id, count, options) {
   await ready(page, count);
   if (id === "car" && options.label === "desktop") {
     const canvas = page.locator("canvas");
@@ -188,9 +396,14 @@ async function exerciseModel(page, id, count, name, options) {
       hash(await canvas.screenshot()),
       "Pointer orbit did not change the rendered model",
     );
-    await page.getByRole("button", { name: "Reset exhibit" }).click();
-    await page.waitForTimeout(1400);
+    // No pause for the drag's momentum to die away: a reset must cancel it. The scroll check
+    // that follows compares against this pose and fails if the camera is still drifting.
+    await flown(page, () =>
+      page.getByRole("button", { name: "Reset exhibit" }).click(),
+    );
   }
+  if (id === "car" && ["desktop", "mobile"].includes(options.label))
+    await verifyStageScrolling(page, options.label === "mobile");
   assert.equal(
     await page.locator(".part-row").count(),
     count,
@@ -203,7 +416,12 @@ async function exerciseModel(page, id, count, name, options) {
   await page
     .getByRole("button", { name: "Explode model", exact: true })
     .click();
-  assert.equal(await page.getByRole("slider").inputValue(), "100");
+  assert.equal(
+    await page
+      .getByRole("slider", { name: "Assembly separation" })
+      .inputValue(),
+    "100",
+  );
   await page.waitForTimeout(options.reduced ? 200 : 1400);
   const after = await page.locator(".stage-view").screenshot({
     path: path.join(out, `${options.label}-${id}-exploded.png`),
@@ -213,33 +431,17 @@ async function exerciseModel(page, id, count, name, options) {
     hash(after),
     `${id}: rendered pixels unchanged after explode`,
   );
-  if (id !== "car") {
-    const { data, info } = await sharp(after)
-      .removeAlpha()
-      .raw()
-      .toBuffer({ resolveWithObject: true });
-    const background = [...data.subarray(0, 3)];
-    let edgePixels = 0;
-    for (let y = 0; y < 8; y++)
-      for (let x = 0; x < info.width; x++) {
-        const offset = (y * info.width + x) * info.channels;
-        if (
-          background.some(
-            (channel, c) => Math.abs(data[offset + c] - channel) > 35,
-          )
-        )
-          edgePixels++;
-      }
-    assert.equal(
-      edgePixels,
-      0,
-      `${id}: exploded geometry clips the upper image edge`,
-    );
-  }
   await layout(page, `${options.label}/${id}/exploded`);
-  await page.getByRole("slider").press("Home");
-  await page.getByRole("slider").press("ArrowRight");
-  assert.equal(await page.getByRole("slider").inputValue(), "1");
+  await page.getByRole("slider", { name: "Assembly separation" }).press("Home");
+  await page
+    .getByRole("slider", { name: "Assembly separation" })
+    .press("ArrowRight");
+  assert.equal(
+    await page
+      .getByRole("slider", { name: "Assembly separation" })
+      .inputValue(),
+    "1",
+  );
   const names = await page
     .locator(".part-row span:nth-child(2)")
     .allTextContents();
@@ -274,10 +476,15 @@ async function exerciseModel(page, id, count, name, options) {
     .getByRole("textbox", { name: "Search components" })
     .fill("no-such-component");
   assert.equal(await page.locator(".part-row").count(), 0);
-  await page
-    .getByRole("button", { name: "Reset exhibit", exact: true })
-    .click();
-  assert.equal(await page.getByRole("slider").inputValue(), "0");
+  await flown(page, () =>
+    page.getByRole("button", { name: "Reset exhibit", exact: true }).click(),
+  );
+  assert.equal(
+    await page
+      .getByRole("slider", { name: "Assembly separation" })
+      .inputValue(),
+    "0",
+  );
 }
 
 async function runCase(name, viewport, options = {}) {
@@ -344,7 +551,7 @@ async function runCase(name, viewport, options = {}) {
       await ready(page, 15);
       assert(
         !requests.some((r) => /models\/(hand|go2|panda)\.glb/.test(r)),
-        "Inactive exhibits eagerly downloaded",
+        "A retired exhibit model was requested",
       );
     }
     const initialLayout = await layout(page, name);
@@ -359,28 +566,13 @@ async function runCase(name, viewport, options = {}) {
       fullPage: true,
     });
     if (!fallback) {
-      await exerciseModel(page, "car", 15, "Concept vehicle", {
+      if (name === "desktop") await verifyPartsEase(page);
+      await exerciseModel(page, "car", 15, {
         label: name,
         everyPart: name === "desktop",
         ...options,
       });
-      if (name === "desktop" || name === "mobile") {
-        for (const [id, count, label] of [
-          ["hand", 23, "Shadow Dexterous Hand"],
-          ["go2", 13, "Unitree Go2"],
-          ["panda", 11, "Franka Emika Panda"],
-        ])
-          await exerciseModel(page, id, count, label, {
-            label: name,
-            everyPart: name === "desktop",
-            ...options,
-          });
-        await page
-          .locator(".collection-tabs button")
-          .filter({ hasText: "Concept vehicle" })
-          .click();
-        await ready(page, 15);
-      }
+      if (name === "desktop") await verifyViewGlide(page);
       for (const view of ["Front", "Side", "Top", "Perspective"]) {
         await page.getByRole("button", { name: view, exact: true }).click();
         assert.equal(
@@ -416,6 +608,8 @@ async function runCase(name, viewport, options = {}) {
             .getAttribute("aria-pressed"),
           "true",
         );
+        if (name === "desktop" || name === "mobile")
+          await verifyRotationSurvivesPreset(page);
       }
       await page.getByRole("button", { name: "Reset exhibit" }).click();
     }
@@ -423,6 +617,7 @@ async function runCase(name, viewport, options = {}) {
       .getByRole("button", { name: "Credits & how to explore" })
       .click();
     assert(await page.getByRole("dialog").isVisible());
+    assert.deepEqual(await textBelowFloor(page), [], `${name}: dialog text`);
     assert.match(
       await page.locator("dialog").textContent(),
       /not a disassembly guide/,
@@ -444,8 +639,11 @@ async function runCase(name, viewport, options = {}) {
       await page.getByText("33.3% share", { exact: true }).count(),
       3,
     );
-    for (const id of ["engineer", "connect"]) {
-      await page.locator(`nav a[href="#${id}"]`).click();
+    for (const id of ["engineer", "vigil", "connect"]) {
+      await page
+        .getByRole("navigation", { name: "Main navigation" })
+        .locator(`a[href="#${id}"]`)
+        .click();
       await page.waitForTimeout(options.reduced ? 50 : 700);
       assert.equal(new URL(page.url()).hash, `#${id}`);
     }
@@ -462,28 +660,11 @@ async function runCase(name, viewport, options = {}) {
       assert(await image.evaluate((e) => e.complete && e.naturalWidth > 0));
     if (!options.brokenAsset)
       assert.deepEqual(errors, [], `${name}: browser errors`);
-    if (options.brokenAsset) {
-      await page
-        .locator(".collection-tabs button")
-        .filter({ hasText: "Unitree Go2" })
-        .click();
-      await ready(page, 13);
-    }
-    if (options.fallback) {
-      await page
-        .locator(".collection-tabs button")
-        .filter({ hasText: "Unitree Go2" })
-        .click();
-      await page
-        .locator('.model-fallback img[src="/asset-previews/go2.webp"]')
-        .waitFor();
-      await page.locator(".stage-loading").waitFor({ state: "detached" });
-      assert(
-        !(await page
-          .getByRole("button", { name: "Explode model", exact: true })
-          .isEnabled()),
+    if (fallback)
+      assert.equal(
+        await page.locator(".model-fallback img").getAttribute("src"),
+        "/asset-previews/car.webp",
       );
-    }
     results.push({ name, status: "passed", viewport, layout: initialLayout });
     console.log(`PASS ${name}`);
   } catch (error) {

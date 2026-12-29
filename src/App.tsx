@@ -18,11 +18,14 @@ import {
   Search,
   Sun,
   X,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
-import { exhibits, type ExhibitId } from "./exhibits/catalog";
+import { exhibit, modelCredits } from "./exhibits/catalog";
 import type { ViewAngle } from "./exhibits/ExhibitStudio";
 import Laboratory from "./lab/Laboratory";
 import AppleExperience from "./experience/AppleExperience";
+import VigilSection from "./vigil/VigilSection";
 
 const ExhibitStudio = lazy(() => import("./exhibits/ExhibitStudio"));
 const resumeHref = "/Chibundu_Awandu_Resume.pdf";
@@ -33,7 +36,7 @@ const work = [
     period: "2023",
     title: "Fleet security and configuration recovery",
     detail:
-      "Remediated credential exposure across 40+ servers. Built a Ruby-based Puppet provider to improve compliance and make configuration recovery more reliable.",
+      "Built a Ruby-based Puppet type and provider to prevent API credential leakage. Remediated administrative-credential vulnerabilities across 40+ servers and improved idempotency and recovery from configuration drift.",
     metric: "40+",
     label: "servers secured",
     tags: "SECURITY / INFRASTRUCTURE",
@@ -44,9 +47,9 @@ const work = [
     period: "2022 / 2023",
     title: "Pedestrian tracking for driver assistance",
     detail:
-      "Integrated ADAS with C++ and ROS 2. Developed YOLO-based pedestrian tracking with Python and TensorFlow, reporting a 35% detection-accuracy improvement.",
-    metric: "35%",
-    label: "detection accuracy improvement",
+      "Integrated driver-assistance systems into an electric-vehicle prototype using C++ and ROS 2. Developed a YOLO-based pedestrian-tracking model with Python and TensorFlow for real-time perception.",
+    metric: "YOLO",
+    label: "real-time pedestrian tracking",
     tags: "COMPUTER VISION / AUTONOMY",
   },
 ];
@@ -109,8 +112,9 @@ function SystemsStudy() {
           </p>
           <p className="small-note">
             A conceptual visualization, not Apple infrastructure or a production
-            scheduler. My related work includes atomic record claims, batching,
-            circuit breakers, and eliminating duplicate pod work.
+            scheduler. My related work at Apple covers distributed processing,
+            performance engineering, and reliable integration across backend
+            services.
           </p>
         </div>
         <div className="compute-assets">
@@ -165,8 +169,6 @@ export default function App() {
   const [inspecting, setInspecting] = useState(
     () => window.location.hash === "#explorer",
   );
-  const [assetId, setAssetId] = useState<ExhibitId>("car");
-  const exhibit = exhibits.find((e) => e.id === assetId)!;
   const [amount, setAmount] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
   const [hidden, setHidden] = useState<string[]>([]);
@@ -175,6 +177,7 @@ export default function App() {
   const [dark, setDark] = useState(false);
   const [rotating, setRotating] = useState(false);
   const [resetToken, setResetToken] = useState(0);
+  const [zoomSteps, setZoomSteps] = useState(0);
   const [query, setQuery] = useState("");
   const [loadedCount, setLoadedCount] = useState(0);
   const [renderError, setRenderError] = useState(false);
@@ -242,13 +245,6 @@ export default function App() {
     setResetToken((t) => t + 1);
     setStatus("Exhibit reset. All assemblies visible.");
   };
-  const switchExhibit = (id: ExhibitId) => {
-    if (id === assetId) return;
-    reset();
-    setAssetId(id);
-    setLoadedCount(0);
-    setRenderError(false);
-  };
   const selectPart = (id: string) => {
     setSelected(id);
     setHidden((h) => h.filter((p) => p !== id));
@@ -268,6 +264,7 @@ export default function App() {
         </a>
         <nav aria-label="Main navigation">
           <a href="#engineer">My work</a>
+          <a href="#vigil">Vigil</a>
           <a href="#laboratory">Interactive lab</a>
           <a href="#connect">
             Contact <ArrowUpRight size={15} />
@@ -286,8 +283,9 @@ export default function App() {
           </div>
           <div className="portfolio-summary">
             <p>
-              I build backend systems for AI products, with a background in
-              infrastructure security and computer vision.
+              I build backend systems for AI products and the tooling that lets
+              AI agents use them, with a background in infrastructure security
+              and computer vision.
             </p>
             <div className="portfolio-actions">
               <a className="primary-link" href="#engineer">
@@ -303,7 +301,11 @@ export default function App() {
           <nav className="experience-index" aria-label="Experience at a glance">
             <a href="#work-apple">
               <strong>Apple</strong>
-              <span>GenAI backend / 2024–present</span>
+              <span>Backend engineering / 2024–present</span>
+            </a>
+            <a href="#vigil">
+              <strong>Vigil</strong>
+              <span>Trade surveillance / personal project</span>
             </a>
             <a href="#work-splunk">
               <strong>Splunk</strong>
@@ -315,7 +317,8 @@ export default function App() {
             </a>
           </nav>
         </section>
-        <AppleExperience />
+        <AppleExperience resumeHref={resumeHref} />
+        <VigilSection reducedMotion={reducedMotion} />
         {!inspecting ? (
           <Laboratory
             reducedMotion={reducedMotion}
@@ -343,44 +346,25 @@ export default function App() {
               <div className="exhibit-intro">
                 <div>
                   <span className="eyebrow">
-                    <span className="live-dot" /> THE SYSTEMS COLLECTION / VOL.
-                    01
+                    <span className="live-dot" /> THE CONCEPT VEHICLE / EXPLODED
+                    VIEW
                   </span>
                   <h2 id="hero-title">Component explorer</h2>
                 </div>
                 <div className="intro-note">
                   <span className="eyebrow">
-                    CHIBUNDU AWANDU / ENGINEER AT APPLE
+                    FROM THE PERCEPTION EXPERIMENT
                   </span>
                   <p>
-                    I build intelligent software.
+                    The concept car from the lab, taken apart.
                     <br />
-                    This is a closer look at the world it can move.
+                    {exhibit.parts.length} assemblies to orbit, separate, and
+                    inspect.
                   </p>
                   <a href="#explorer">
-                    Step inside the collection <ArrowDown size={16} />
+                    Open the explorer <ArrowDown size={16} />
                   </a>
                 </div>
-              </div>
-              <div
-                className="collection-tabs"
-                role="group"
-                aria-label="Choose an exhibit"
-              >
-                {exhibits.map((e) => (
-                  <button
-                    key={e.id}
-                    aria-pressed={assetId === e.id}
-                    onClick={() => switchExhibit(e.id)}
-                  >
-                    <span className="tab-number">{e.number}</span>
-                    <span>
-                      {e.subtitle}
-                      <small>{e.category}</small>
-                    </span>
-                    <ArrowUpRight size={18} />
-                  </button>
-                ))}
               </div>
               <div className="explorer" id="explorer" tabIndex={-1}>
                 <div className={`stage-column ${dark ? "dark-stage" : ""}`}>
@@ -393,16 +377,14 @@ export default function App() {
                           ? "INTERACTIVE 3D"
                           : "LOADING ASSET"}
                     </span>
-                    <span>
-                      {exhibit.number} / {exhibit.subtitle}
-                    </span>
+                    <span>{exhibit.subtitle}</span>
                   </div>
                   <div
                     className="stage-view"
                     data-testid="exhibit-stage"
                     data-ready={loadedCount > 0 || renderError}
                     data-parts={loadedCount}
-                    data-asset={assetId}
+                    data-asset={exhibit.id}
                   >
                     <Suspense fallback={null}>
                       <ExhibitStudio
@@ -417,6 +399,7 @@ export default function App() {
                         onError={handleError}
                         angle={angle}
                         resetToken={resetToken}
+                        zoomSteps={zoomSteps}
                         rotating={rotating}
                         dark={dark}
                       />
@@ -499,6 +482,20 @@ export default function App() {
                     </div>
                     <div className="icon-tools">
                       <button
+                        onClick={() => setZoomSteps((z) => z - 1)}
+                        aria-label="Zoom out"
+                        disabled={renderError}
+                      >
+                        <ZoomOut size={17} />
+                      </button>
+                      <button
+                        onClick={() => setZoomSteps((z) => z + 1)}
+                        aria-label="Zoom in"
+                        disabled={renderError}
+                      >
+                        <ZoomIn size={17} />
+                      </button>
+                      <button
                         onClick={() => setRotating((r) => !r)}
                         aria-label="Auto rotate model"
                         aria-pressed={rotating}
@@ -520,7 +517,12 @@ export default function App() {
                     </div>
                   </div>
                   <div className="stage-caption">
-                    <span>DRAG TO ORBIT / PINCH TO ZOOM</span>
+                    <span className="pointer-hint">
+                      DRAG TO ORBIT / PINCH OR CTRL + SCROLL TO ZOOM
+                    </span>
+                    <span className="touch-hint">
+                      DRAG SIDEWAYS TO ORBIT / PINCH TO ZOOM
+                    </span>
                     <span>{exhibit.parts.length} INSPECTABLE ASSEMBLIES</span>
                   </div>
                 </div>
@@ -713,11 +715,10 @@ export default function App() {
             <p>Bethune-Cookman University / 4.0 GPA / Summa Cum Laude</p>
           </div>
           <div>
-            <span className="eyebrow">Independent research</span>
-            <strong>Quantitative strategies</strong>
+            <span className="eyebrow">Trading competitions</span>
+            <strong>Optiver and IMC, as a participant</strong>
             <p>
-              Kelly sizing, mean reversion, momentum, and AdaBoost. Research and
-              simulated strategy results, not live trading performance.
+              Optiver Ready Trader Go (2023) and IMC Prosperity (2023, 2025).
             </p>
           </div>
         </section>
@@ -785,29 +786,31 @@ export default function App() {
           <span className="eyebrow">OPEN ASSETS / ORIGINAL INTERACTIONS</span>
           <h2>Built on shared knowledge.</h2>
           <p>
-            Drag to orbit, pinch or scroll to zoom. The separation slider moves
-            source mesh assemblies, not every internal component. Select a part
-            from the searchable index or the model, then isolate or hide it. All
-            controls work with a keyboard; arrow keys adjust the slider. Motion
-            follows your system preference.
+            Drag to orbit. To zoom, pinch, hold Ctrl or Command while scrolling,
+            or use the zoom buttons; scrolling on its own moves the page. The
+            separation slider moves source mesh assemblies, not every internal
+            component. Select a part from the searchable index or the model,
+            then isolate or hide it. All controls work with a keyboard; arrow
+            keys adjust the slider. Motion follows your system preference.
           </p>
           <p>
-            Robot geometry is converted from MuJoCo Menagerie visual meshes into
-            a fixed reference pose. No physics engine, live inference, hidden
-            motor internals, or manufacturer CAD completeness is implied.
-            Exploded spacing is illustrative, not a disassembly guide.
+            Exploded spacing is illustrative, not a disassembly guide, and no
+            manufacturer CAD completeness is implied. The lab's robot arm is
+            converted from MuJoCo Menagerie visual meshes and plays a
+            pre-computed motion; no physics engine, live inference, or
+            controller is running.
           </p>
           <ul>
-            {exhibits.map((e) => (
-              <li key={e.id}>
-                <a href={e.source} target="_blank" rel="noreferrer">
-                  {e.subtitle} / {e.credit} <ArrowUpRight size={13} />
+            {modelCredits.map((credit) => (
+              <li key={credit.source}>
+                <a href={credit.source} target="_blank" rel="noreferrer">
+                  {credit.title} <ArrowUpRight size={13} />
                 </a>
                 <small>
-                  <a href={e.licenseUrl} target="_blank" rel="noreferrer">
-                    {e.license}
+                  <a href={credit.licenseUrl} target="_blank" rel="noreferrer">
+                    {credit.license}
                   </a>{" "}
-                  / converted, grouped, compressed, and staged.
+                  / {credit.changes}
                 </small>
               </li>
             ))}

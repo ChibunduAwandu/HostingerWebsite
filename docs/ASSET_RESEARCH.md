@@ -4,6 +4,8 @@ Reviewed September 12, 2026. This is research, not a deployed design or a claim 
 
 Implementation update: the user selected this collection. The car and three robots are now converted into local, independently inspectable exhibits; the rack and motherboard remain credited previews pending signed-in model downloads. The proposals and pre-conversion figures below are the original research snapshot. See [current model notes](MODEL_NOTES.md) for the implemented scope and provenance.
 
+Later update, December 28, 2026: the hand, Go2, and static Panda exhibits were removed. The car is the only inspectable exhibit, and the Panda remains only as the animated arm in the lab. Sections 2, 3, and 5 below are kept as the research record.
+
 ## Recommendation
 
 Choose an object that explains the work rather than borrowing unrelated prestige. The supplied June 2026 resume has three strong narratives: production GenAI/distributed services at Apple; infrastructure security and recovery at Splunk; and ADAS/YOLO/ROS 2 at EcoCar. Quantitative projects should use clearly labeled simulated market visualizations, not invented live returns.

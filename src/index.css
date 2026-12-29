@@ -129,7 +129,7 @@ img {
   display: flex;
   gap: 15px;
   align-items: center;
-  font-size: 11px;
+  font-size: 0.75rem;
   letter-spacing: 0.1em;
   font-weight: 800;
 }
@@ -147,7 +147,7 @@ img {
 .wordmark small {
   display: block;
   margin-top: 6px;
-  font: 8px var(--mono);
+  font: 0.75rem var(--mono);
   color: var(--muted);
   letter-spacing: 0.04em;
 }
@@ -164,7 +164,7 @@ img {
   min-height: 40px;
 }
 .site-header nav span {
-  font: 9px var(--mono);
+  font: 0.75rem var(--mono);
   color: var(--muted);
 }
 main {
@@ -182,7 +182,7 @@ main {
   margin-bottom: 43px;
 }
 .eyebrow {
-  font: 10px/1.5 var(--mono);
+  font: 0.75rem/1.5 var(--mono);
   letter-spacing: 0.07em;
   display: flex;
   align-items: center;
@@ -213,7 +213,7 @@ h1 em {
   padding-bottom: 7px;
 }
 .intro-note > .eyebrow {
-  font-size: 9px;
+  font-size: 0.75rem;
 }
 .intro-note p {
   font-size: 15px;
@@ -223,53 +223,10 @@ h1 em {
   display: inline-flex;
   gap: 20px;
   align-items: center;
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 700;
   border-bottom: 1px solid var(--ink);
   padding-bottom: 8px;
-}
-.collection-tabs {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  border-top: 1px solid var(--line);
-  border-left: 1px solid var(--line);
-}
-.collection-tabs button {
-  display: flex;
-  text-align: left;
-  align-items: center;
-  gap: 14px;
-  padding: 18px 17px;
-  border-right: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  min-width: 0;
-  transition: background 0.2s;
-}
-.collection-tabs button[aria-pressed="true"] {
-  background: var(--ink);
-  color: #f3f5e9;
-}
-.collection-tabs button[aria-pressed="true"]:hover {
-  color: white;
-}
-.tab-number {
-  font: 10px var(--mono);
-  opacity: 0.6;
-}
-.collection-tabs button > span:nth-child(2) {
-  font-size: 12px;
-  font-weight: 700;
-  flex: 1;
-}
-.collection-tabs small {
-  display: block;
-  font: 8px var(--mono);
-  letter-spacing: 0.04em;
-  margin-top: 7px;
-  opacity: 0.7;
-}
-.collection-tabs svg {
-  width: 15px;
 }
 .explorer {
   display: grid;
@@ -294,7 +251,7 @@ h1 em {
   align-items: center;
   justify-content: space-between;
   padding: 18px 24px;
-  font: 9px var(--mono);
+  font: 0.75rem var(--mono);
   letter-spacing: 0.04em;
   gap: 15px;
 }
@@ -317,8 +274,13 @@ h1 em {
   height: 100% !important;
 }
 .stage-view canvas {
-  touch-action: none;
   display: block;
+}
+/* OrbitControls sets touch-action: none inline on the element it listens on, which stops a
+   finger on the stage from scrolling the page. Vertical swipes scroll; sideways drags orbit. */
+.stage-view > div:not(.stage-loading):not(.model-fallback):not(.empty-stage),
+.stage-view canvas {
+  touch-action: pan-y !important;
 }
 .stage-loading,
 .empty-stage {
@@ -336,7 +298,7 @@ h1 em {
 .stage-loading small {
   display: block;
   margin-top: 8px;
-  font: 9px var(--mono);
+  font: 0.75rem var(--mono);
   color: var(--muted);
 }
 .loading-ring {
@@ -412,11 +374,11 @@ h1 em {
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  font: 8px var(--mono);
+  font: 0.75rem var(--mono);
   letter-spacing: 0.05em;
 }
 .explode-range output {
-  font-size: 11px;
+  font-size: 0.75rem;
 }
 input[type="range"] {
   width: 100%;
@@ -466,7 +428,7 @@ input[type="range"]::-moz-range-thumb {
 }
 .view-presets button {
   padding: 8px 10px;
-  font-size: 10px;
+  font-size: 0.75rem;
   min-height: 34px;
   border: 1px solid transparent;
 }
@@ -501,11 +463,23 @@ input[type="range"]::-moz-range-thumb {
   justify-content: space-between;
   gap: 12px;
   padding: 14px 24px;
-  font: 8px var(--mono);
+  font: 0.75rem var(--mono);
   letter-spacing: 0.05em;
   border-top: 1px solid #7a88742e;
   opacity: 0.65;
   margin-top: auto;
+}
+/* A phone has no Ctrl key, and a vertical drag there scrolls the page. */
+.stage-caption .touch-hint {
+  display: none;
+}
+@media (hover: none) and (pointer: coarse) {
+  .stage-caption .pointer-hint {
+    display: none;
+  }
+  .stage-caption .touch-hint {
+    display: inline;
+  }
 }
 .inspector {
   padding: 23px;
@@ -514,7 +488,7 @@ input[type="range"]::-moz-range-thumb {
   min-width: 0;
 }
 .panel-heading {
-  font: 9px var(--mono);
+  font: 0.75rem var(--mono);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -539,10 +513,10 @@ input[type="range"]::-moz-range-thumb {
   margin-bottom: 23px;
 }
 .resume-connection .eyebrow {
-  font-size: 8px;
+  font-size: 0.75rem;
 }
 .resume-connection p {
-  font-size: 10px;
+  font-size: 0.75rem;
   line-height: 1.7;
   color: #606952;
   margin: 7px 0 0;
@@ -551,7 +525,7 @@ input[type="range"]::-moz-range-thumb {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font: 9px var(--mono);
+  font: 0.75rem var(--mono);
   padding: 14px 0;
   border-top: 1px solid var(--line);
 }
@@ -569,7 +543,7 @@ input[type="range"]::-moz-range-thumb {
   min-width: 0;
   border: 0;
   background: none;
-  font-size: 10px;
+  font-size: 0.75rem;
   color: var(--ink);
   height: 30px;
 }
@@ -597,10 +571,10 @@ input[type="range"]::-moz-range-thumb {
   min-height: 34px;
   padding: 7px 6px;
   border-bottom: 1px solid #d7dace6e;
-  font-size: 10px;
+  font-size: 0.75rem;
 }
 .part-row > span:first-child {
-  font: 8px var(--mono);
+  font: 0.75rem var(--mono);
   color: #7a8472;
 }
 .part-row > span:nth-child(2) {
@@ -617,7 +591,7 @@ input[type="range"]::-moz-range-thumb {
   display: flex;
   justify-content: space-between;
   gap: 10px;
-  font: 9px var(--mono);
+  font: 0.75rem var(--mono);
   padding-top: 13px;
 }
 .index-footer button {
@@ -636,11 +610,11 @@ input[type="range"]::-moz-range-thumb {
   gap: 10px;
 }
 .selected-part strong {
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 .selected-part > span {
-  font: 8px var(--mono);
+  font: 0.75rem var(--mono);
   display: block;
   margin: 7px 0 12px;
 }
@@ -655,7 +629,7 @@ input[type="range"]::-moz-range-thumb {
   align-items: center;
   gap: 7px;
   padding: 7px 12px;
-  font-size: 10px;
+  font-size: 0.75rem;
 }
 .part-actions button[aria-pressed="true"] {
   background: var(--ink);
@@ -669,7 +643,7 @@ input[type="range"]::-moz-range-thumb {
   padding: 17px 0 35px;
 }
 .study-links p {
-  font-size: 9px;
+  font-size: 0.75rem;
   color: #656e5f;
   margin: 0;
   max-width: 70%;
@@ -681,7 +655,7 @@ input[type="range"]::-moz-range-thumb {
   display: flex;
   gap: 10px;
   align-items: center;
-  font-size: 10px;
+  font-size: 0.75rem;
   flex-shrink: 0;
   padding: 0;
 }
@@ -723,7 +697,7 @@ input[type="range"]::-moz-range-thumb {
 }
 .demo-tag {
   color: #68775f;
-  font-size: 8px;
+  font-size: 0.75rem;
 }
 .routing-diagram {
   padding: 35px 0 20px;
@@ -766,10 +740,10 @@ input[type="range"]::-moz-range-thumb {
   padding: 10px;
 }
 .worker strong {
-  font: 9px var(--mono);
+  font: 0.75rem var(--mono);
 }
 .worker > span:last-child {
-  font: 10px var(--mono);
+  font: 0.75rem var(--mono);
 }
 .worker-light {
   width: 6px;
@@ -790,7 +764,7 @@ input[type="range"]::-moz-range-thumb {
   margin: 0 0 14px;
 }
 .small-note {
-  font-size: 10px;
+  font-size: 0.75rem;
   color: #65705c;
   line-height: 1.75;
 }
@@ -822,7 +796,7 @@ input[type="range"]::-moz-range-thumb {
   border: 1px solid #dce1d2;
 }
 .compute-assets .eyebrow {
-  font-size: 8px;
+  font-size: 0.75rem;
 }
 .compute-assets h3 {
   font-size: 19px;
@@ -832,19 +806,19 @@ input[type="range"]::-moz-range-thumb {
   margin: 10px 0;
 }
 .compute-assets p {
-  font-size: 11px;
+  font-size: 0.75rem;
   color: var(--muted);
   margin-bottom: 10px;
 }
 .compute-assets a {
-  font-size: 8px;
+  font-size: 0.75rem;
   display: inline-flex;
   gap: 5px;
   align-items: center;
   text-decoration: underline;
 }
 .compute-assets .preview-note {
-  font: 8px var(--mono);
+  font: 0.75rem var(--mono);
   margin: 15px 0 0;
 }
 .engineer-section {
@@ -870,7 +844,7 @@ input[type="range"]::-moz-range-thumb {
   gap: 24px;
   border: 1px solid var(--ink);
   padding: 14px 18px;
-  font-size: 11px;
+  font-size: 0.75rem;
   margin-top: 15px;
 }
 .work-item {
@@ -885,7 +859,7 @@ input[type="range"]::-moz-range-thumb {
   display: flex;
   justify-content: space-between;
   gap: 14px;
-  font: 9px var(--mono);
+  font: 0.75rem var(--mono);
   margin-bottom: 19px;
 }
 .work-item h3 {
@@ -916,13 +890,13 @@ input[type="range"]::-moz-range-thumb {
   letter-spacing: -0.06em;
 }
 .work-metric span {
-  font-size: 9px;
+  font-size: 0.75rem;
   max-width: 100px;
   color: var(--muted);
   line-height: 1.5;
 }
 .work-tags {
-  font: 7px var(--mono);
+  font: 0.75rem var(--mono);
   text-align: right;
 }
 .practice-strip {
@@ -941,7 +915,7 @@ input[type="range"]::-moz-range-thumb {
   font-weight: 500;
 }
 .practice-strip p {
-  font-size: 11px;
+  font-size: 0.75rem;
   color: var(--muted);
   margin: 10px 0 0;
 }
@@ -972,7 +946,7 @@ input[type="range"]::-moz-range-thumb {
   display: flex;
   gap: 35px;
   margin-top: 27px;
-  font-size: 11px;
+  font-size: 0.75rem;
 }
 .social-links a {
   display: flex;
@@ -987,7 +961,7 @@ footer {
   gap: 25px;
   padding: 27px 4%;
   border-top: 1px solid var(--line);
-  font: 8px var(--mono);
+  font: 0.75rem var(--mono);
 }
 .notes-dialog {
   border: 1px solid var(--line);
@@ -1044,13 +1018,13 @@ footer {
 .notes-dialog li small {
   display: block;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 0.75rem;
 }
 .notes-dialog a {
   text-decoration: underline;
 }
 .notes-dialog .small-note {
-  font-size: 10px;
+  font-size: 0.75rem;
 }
 @keyframes spin {
   to {
@@ -1082,22 +1056,12 @@ footer {
   .explode-button {
     min-width: 163px;
     padding: 13px;
-    font-size: 11px;
+    font-size: 0.75rem;
   }
   .stage-meta,
   .view-tools {
     padding-left: 18px;
     padding-right: 18px;
-  }
-  .collection-tabs button {
-    padding: 16px 12px;
-    gap: 9px;
-  }
-  .collection-tabs small {
-    font-size: 7px;
-  }
-  .collection-tabs button > span:nth-child(2) {
-    font-size: 11px;
   }
   .compute-assets article {
     grid-template-columns: 100px 1fr;
@@ -1117,7 +1081,7 @@ footer {
     gap: 7px;
   }
   .worker strong {
-    font-size: 8px;
+    font-size: 0.75rem;
   }
   .engineer-section {
     gap: 7%;
@@ -1129,7 +1093,7 @@ footer {
     width: 31px;
   }
   .stage-caption {
-    font-size: 7px;
+    font-size: 0.75rem;
   }
 }
 @media (max-width: 850px) {
@@ -1137,22 +1101,10 @@ footer {
     max-width: 250px;
   }
   .intro-note > .eyebrow {
-    font-size: 8px;
+    font-size: 0.75rem;
   }
   .intro-note p {
     font-size: 13px;
-  }
-  .collection-tabs {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .collection-tabs button {
-    padding: 16px;
-  }
-  .collection-tabs small {
-    font-size: 8px;
-  }
-  .collection-tabs button > span:nth-child(2) {
-    font-size: 12px;
   }
   .explorer {
     grid-template-columns: minmax(0, 1fr);
@@ -1207,7 +1159,7 @@ footer {
     height: 460px;
   }
   .stage-caption {
-    font-size: 8px;
+    font-size: 0.75rem;
   }
   .systems-grid {
     grid-template-columns: 1fr;
@@ -1247,10 +1199,10 @@ footer {
     max-width: 650px;
   }
   .work-tags {
-    font-size: 9px;
+    font-size: 0.75rem;
   }
   .work-header {
-    font-size: 10px;
+    font-size: 0.75rem;
   }
   .work-item h3 {
     font-size: 28px;
@@ -1271,7 +1223,7 @@ footer {
     gap: 15px;
   }
   .wordmark {
-    font-size: 9px;
+    font-size: 0.75rem;
     gap: 10px;
     letter-spacing: 0.04em;
   }
@@ -1281,11 +1233,11 @@ footer {
     font-size: 29px;
   }
   .wordmark small {
-    font-size: 6px;
+    font-size: 0.75rem;
   }
   .site-header nav {
     gap: 12px;
-    font-size: 10px;
+    font-size: 0.75rem;
   }
   .site-header nav a {
     min-height: 36px;
@@ -1305,7 +1257,7 @@ footer {
     margin-bottom: 30px;
   }
   .eyebrow {
-    font-size: 8px;
+    font-size: 0.75rem;
   }
   h1 {
     font-size: clamp(47px, 11vw, 70px);
@@ -1325,35 +1277,18 @@ footer {
     display: none;
   }
   .intro-note p {
-    font-size: 11px;
+    font-size: 0.75rem;
     line-height: 1.7;
     margin: 0;
     max-width: 250px;
   }
   .intro-note a {
-    font-size: 10px;
+    font-size: 0.75rem;
     gap: 12px;
     margin-top: 8px;
   }
-  .collection-tabs button {
-    padding: 13px 11px;
-    gap: 9px;
-  }
-  .collection-tabs button > span:nth-child(2) {
-    font-size: 10px;
-  }
-  .collection-tabs small {
-    font-size: 6px;
-    line-height: 1.5;
-  }
-  .collection-tabs svg {
-    display: none;
-  }
-  .tab-number {
-    font-size: 8px;
-  }
   .stage-meta {
-    font-size: 7px;
+    font-size: 0.75rem;
     padding: 14px;
     gap: 8px;
   }
@@ -1367,7 +1302,7 @@ footer {
   }
   .explode-button {
     min-width: 0;
-    font-size: 10px;
+    font-size: 0.75rem;
     padding: 12px;
     gap: 8px;
   }
@@ -1375,18 +1310,18 @@ footer {
     display: none;
   }
   .explode-range > div {
-    font-size: 6px;
+    font-size: 0.75rem;
     gap: 6px;
   }
   .explode-range output {
-    font-size: 9px;
+    font-size: 0.75rem;
   }
   .view-tools {
     padding: 0 13px 14px;
     flex-wrap: wrap;
   }
   .view-presets button {
-    font-size: 9px;
+    font-size: 0.75rem;
     padding: 8px;
   }
   .icon-tools button {
@@ -1394,7 +1329,7 @@ footer {
     height: 32px;
   }
   .stage-caption {
-    font-size: 6px;
+    font-size: 0.75rem;
     padding: 13px 14px;
     gap: 8px;
   }
@@ -1414,7 +1349,7 @@ footer {
     margin-bottom: 24px;
   }
   .resume-connection p {
-    font-size: 11px;
+    font-size: 0.75rem;
   }
   .inspector > .anatomy-heading {
     padding: 14px 0;
@@ -1428,7 +1363,7 @@ footer {
     margin-top: 8px;
   }
   .part-row {
-    font-size: 11px;
+    font-size: 0.75rem;
     min-height: 37px;
   }
   .study-links {
@@ -1437,11 +1372,11 @@ footer {
   }
   .study-links p {
     max-width: none;
-    font-size: 8px;
+    font-size: 0.75rem;
     margin-bottom: 14px;
   }
   .study-links button {
-    font-size: 9px;
+    font-size: 0.75rem;
   }
   .systems-section {
     padding: 42px 5%;
@@ -1463,10 +1398,10 @@ footer {
     padding: 18px;
   }
   .panel-heading {
-    font-size: 8px;
+    font-size: 0.75rem;
   }
   .demo-tag {
-    font-size: 6px;
+    font-size: 0.75rem;
   }
   .routing-diagram {
     padding: 28px 0 20px;
@@ -1477,13 +1412,13 @@ footer {
     min-height: 95px;
   }
   .worker strong {
-    font-size: 7px;
+    font-size: 0.75rem;
   }
   .worker > span:last-child {
-    font-size: 8px;
+    font-size: 0.75rem;
   }
   .routing-status {
-    font-size: 11px;
+    font-size: 0.75rem;
   }
   .compute-assets {
     gap: 20px;
@@ -1495,10 +1430,10 @@ footer {
     font-size: 19px;
   }
   .compute-assets p {
-    font-size: 10px;
+    font-size: 0.75rem;
   }
   .compute-assets a {
-    font-size: 7px;
+    font-size: 0.75rem;
     display: block;
     line-height: 1.7;
   }
@@ -1509,7 +1444,7 @@ footer {
     padding: 47px 5%;
   }
   .work-header {
-    font-size: 8px;
+    font-size: 0.75rem;
   }
   .work-item h3 {
     font-size: 24px;
@@ -1521,7 +1456,7 @@ footer {
     gap: 15px;
   }
   .work-tags {
-    font-size: 7px;
+    font-size: 0.75rem;
     max-width: 110px;
     line-height: 1.6;
   }
@@ -1529,7 +1464,7 @@ footer {
     font-size: 34px;
   }
   .work-metric span {
-    font-size: 8px;
+    font-size: 0.75rem;
   }
   .practice-strip {
     padding: 30px 5%;
@@ -1540,7 +1475,7 @@ footer {
     padding: 50px 5% 60px;
   }
   .contact-section > .eyebrow {
-    font-size: 7px;
+    font-size: 0.75rem;
   }
   .contact-section h2 {
     font-size: 44px;
@@ -1563,10 +1498,10 @@ footer {
   }
   .notes-dialog p,
   .notes-dialog li {
-    font-size: 11px;
+    font-size: 0.75rem;
   }
   footer {
-    font-size: 7px;
+    font-size: 0.75rem;
     padding: 23px 5%;
     gap: 20px;
   }
@@ -1591,7 +1526,7 @@ footer {
     gap: 5px;
   }
   .view-presets button {
-    font-size: 8px;
+    font-size: 0.75rem;
     padding: 7px 5px;
   }
   .icon-tools {
@@ -1604,23 +1539,23 @@ footer {
     gap: 10px;
   }
   .explode-button {
-    font-size: 9px;
+    font-size: 0.75rem;
     padding: 10px;
   }
   .explode-button svg {
     width: 14px;
   }
   .stage-caption {
-    font-size: 5px;
+    font-size: 0.75rem;
   }
   .workers {
     gap: 5px;
   }
   .worker strong {
-    font-size: 6px;
+    font-size: 0.75rem;
   }
   .worker > span:last-child {
-    font-size: 7px;
+    font-size: 0.75rem;
   }
   .contact-section h2 {
     font-size: 38px;

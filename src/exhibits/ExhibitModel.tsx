@@ -26,14 +26,9 @@ export type ModelProps = {
 
 function prepareModel(source: Group, exhibit: Exhibit) {
   source.updateMatrixWorld(true);
-  const orientation = new Matrix4().makeRotationZ(
-    exhibit.id === "hand" ? Math.PI / 2 : 0,
-  );
-  const bounds = new Box3().setFromObject(source).applyMatrix4(orientation);
+  const bounds = new Box3().setFromObject(source);
   const size = bounds.getSize(new Vector3());
-  const scale =
-    (exhibit.id === "car" ? 6.2 : exhibit.id === "go2" ? 5.1 : 4.5) /
-    Math.max(size.x, size.y, size.z);
+  const scale = 6.2 / Math.max(size.x, size.y, size.z);
   const center = bounds.getCenter(new Vector3());
   const normalization = new Matrix4()
     .makeTranslation(
@@ -41,8 +36,7 @@ function prepareModel(source: Group, exhibit: Exhibit) {
       -bounds.min.y * scale + 0.02,
       -center.z * scale,
     )
-    .multiply(new Matrix4().makeScale(scale, scale, scale))
-    .multiply(orientation);
+    .multiply(new Matrix4().makeScale(scale, scale, scale));
   const groups = new Map<string, Group>();
   exhibit.parts.forEach((p) => {
     const group = new Group();
@@ -58,7 +52,7 @@ function prepareModel(source: Group, exhibit: Exhibit) {
       node = node.parent as typeof object | null
     )
       ancestors.push(node.name);
-    const id = classifyPart(exhibit.id, ancestors);
+    const id = classifyPart(ancestors);
     const parent = groups.get(id);
     if (!parent) throw new Error(`Unmapped source component: ${object.name}`);
     const geometry = object.geometry.clone();
@@ -82,7 +76,6 @@ function prepareModel(source: Group, exhibit: Exhibit) {
       ? object.material[0]
       : object.material;
     const material = original.clone() as MeshStandardMaterial;
-    if (exhibit.id !== "car") material.color.convertSRGBToLinear();
     // A single, transparent glass pass avoids expensive transmission render targets.
     if ("transmission" in material && Number(material.transmission) > 0) {
       material.transmission = 0;
@@ -98,7 +91,7 @@ function prepareModel(source: Group, exhibit: Exhibit) {
   });
   return [...groups]
     .filter(([, g]) => g.children.length)
-    .map(([id, group], index) => {
+    .map(([id, group]) => {
       // Merge only within an assembly and material: picking/exploding remains lossless.
       const buckets = new Map<string, Mesh[]>();
       for (const child of group.children as Mesh[]) {
@@ -132,20 +125,16 @@ function prepareModel(source: Group, exhibit: Exhibit) {
       );
       if (direction.length() < 0.1) direction.set(0, 1, 0);
       direction.normalize().multiplyScalar(1.7);
-      if (exhibit.id === "car") {
-        if (id === "roof" || id === "windshield")
-          direction.set(
-            0,
-            id === "roof" ? 3 : 1.8,
-            id === "windshield" ? 0.7 : 0,
-          );
-        if (id === "cabin") direction.set(0, 1.7, 0);
-        if (id === "chassis") direction.set(0, -0.25, 0);
-        if (id === "engine") direction.set(0, 0.9, -1.7);
-        if (id === "controls") direction.set(0, 2.8, 1);
-      } else {
-        direction.y += (index / exhibit.parts.length) * 1.3;
-      }
+      if (id === "roof" || id === "windshield")
+        direction.set(
+          0,
+          id === "roof" ? 3 : 1.8,
+          id === "windshield" ? 0.7 : 0,
+        );
+      if (id === "cabin") direction.set(0, 1.7, 0);
+      if (id === "chassis") direction.set(0, -0.25, 0);
+      if (id === "engine") direction.set(0, 0.9, -1.7);
+      if (id === "controls") direction.set(0, 2.8, 1);
       return {
         id,
         group,
@@ -172,7 +161,7 @@ export default function ExhibitModel(props: ModelProps) {
     () => prepareModel(scene, exhibit),
     [scene, exhibit],
   );
-  const { invalidate } = useThree();
+  const { invalidate, gl } = useThree();
   const committed = useRef(0);
   useEffect(() => {
     onReady(assemblies.length);
@@ -206,7 +195,14 @@ export default function ExhibitModel(props: ModelProps) {
     invalidate();
   }, [selected, assemblies, invalidate]);
   const target = useRef(new Vector3());
+  // When the current move of the parts began, or null while they are at rest.
+  const moveStarted = useRef<number | null>(null);
   useFrame((_, delta) => {
+    // Demand rendering hands the first frame after a pause the whole pause as its delta,
+    // which would place the parts at once. A move that starts from rest takes one ordinary
+    // frame as its first step, then keeps real time, so it lasts as long on a slow device
+    // as on a fast one.
+    const seconds = moveStarted.current === null ? 1 / 60 : delta;
     let moving = false;
     for (const part of assemblies) {
       const show =
@@ -221,13 +217,22 @@ export default function ExhibitModel(props: ModelProps) {
         part.group.position.distanceTo(target.current) > 0.001 ||
         Math.abs(part.group.scale.x - scale) > 0.001
       ) {
-        const t = reducedMotion ? 1 : 1 - Math.exp(-delta * 8);
+        const t = reducedMotion ? 1 : 1 - Math.exp(-seconds * 8);
         part.group.position.lerp(target.current, t);
         part.group.scale.lerp(new Vector3(scale, scale, scale), t);
         moving = true;
       }
     }
-    if (moving) invalidate();
+    if (moving) {
+      moveStarted.current ??= performance.now();
+      invalidate();
+    } else if (moveStarted.current !== null) {
+      // Published so the verification suite can tell an eased move from a placed one.
+      gl.domElement.dataset.partsSettledIn = String(
+        Math.round(performance.now() - moveStarted.current),
+      );
+      moveStarted.current = null;
+    }
   });
   const select = (event: ThreeEvent<MouseEvent>, id: string) => {
     if (event.delta < 5) {
